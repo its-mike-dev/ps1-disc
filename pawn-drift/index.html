@@ -1,0 +1,1767 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PAWN DRIFT</title>
+<link rel="icon" href="data:,">
+<style>
+  body { background:#c0c0c0; color:#000; font-family:"Times New Roman", Times, serif; margin:8px; }
+  a:link { color:#0000ee; } a:visited { color:#551a8b; } a:active { color:#ee0000; }
+  h1 { margin:0; font-size:26px; }
+  hr { border:0; border-top:2px groove #fff; }
+  #wrap { display:flex; flex-wrap:wrap; gap:10px; align-items:flex-start; }
+  #left { flex:0 0 auto; }
+  #side { flex:1 1 300px; min-width:280px; max-width:520px; }
+  #screen { position:relative; border:4px ridge #ddd; background:#000; width:960px; height:720px; }
+  canvas { display:block; width:100%; height:100%; image-rendering:crisp-edges; image-rendering:pixelated; cursor:crosshair; }
+  #scan { position:absolute; inset:0; pointer-events:none;
+          background:repeating-linear-gradient(to bottom, transparent 0, transparent 2px, rgba(0,0,0,.28) 2px, rgba(0,0,0,.28) 3px); }
+  table { border-collapse:separate; width:100%; margin-bottom:6px; background:#d4d0c8; font-size:14px; }
+  caption { text-align:left; font-weight:bold; }
+  td, th { padding:1px 5px; text-align:left; vertical-align:top; }
+  button, input { font-family:inherit; font-size:14px; }
+  button { margin:1px; }
+  #log { height:150px; overflow-y:auto; background:#fff; border:2px inset #eee; padding:3px 6px; font-family:"Courier New", monospace; font-size:12px; }
+  #log .bad { color:#7a1f14; } #log .good { color:#3d4a16; } #log .sys { font-weight:bold; }
+  .bar { display:inline-block; width:120px; height:10px; border:2px inset #eee; background:#fff; vertical-align:middle; }
+  .bar i { display:block; height:100%; }
+  small { color:#333; }
+</style>
+</head>
+<body>
+<h1>PAWN DRIFT <small data-patron-badge style="font-size:13px; color:#5a4200; display:none"></small></h1>
+<small><a href="../">&larr; DISC-09 Hub</a> | A pawn is lost on a board with no edges. | <a href="#help">How to play</a> | <a href="#beasts">Bestiary</a> | <a href="#dead">The Dead</a> | <a href="#support" data-open-support><b>Support / Tip Jar</b></a></small>
+<hr>
+<div id="wrap">
+  <div id="left">
+    <div id="screen">
+      <canvas id="game" width="320" height="240" aria-label="PAWN DRIFT game screen"></canvas>
+      <div id="scan"></div>
+    </div>
+    <div>
+      Name: <input id="nick" maxlength="16" size="14" value="" placeholder="nameless">
+      <button id="btnMute">Sound: ON</button>
+      <button id="btnScan">Scanlines: ON</button>
+      <button id="btnDither">Dither: ON</button>
+      <button id="btnNew">New run</button>
+      <button id="btnQuit">Lie down (end run)</button>
+    </div>
+  </div>
+
+  <div id="side">
+    <table border="1"><caption>Condition</caption>
+      <tr><th>Rank</th><td id="sRank">-</td><th>Sector</th><td id="sDepth">-</td></tr>
+      <tr><th>HP</th><td colspan="3"><span class="bar"><i id="bHp" style="background:#8a2a1c"></i></span> <span id="sHp"></span></td></tr>
+      <tr><th>Sanity</th><td colspan="3"><span class="bar"><i id="bSan" style="background:#6b6b3a"></i></span> <span id="sSan"></span></td></tr>
+      <tr><th>Coins</th><td id="sCoins">0</td><th>Kills</th><td id="sKills">0</td></tr>
+      <tr><th>Gates</th><td colspan="3" id="sGate">-</td></tr>
+      <tr><th>Altar</th><td colspan="3" id="sPromo">-</td></tr>
+    </table>
+    <div id="actions">
+      <button data-act="bribe">[E] Bribe</button>
+      <button data-act="gamble">[G] Dice</button>
+      <button data-act="promote">[P] Promote</button>
+      <button data-act="portal">[Enter] Gate</button>
+      <button data-act="drink">[T] Drink</button>
+      <button data-act="wait">[Space] Wait</button>
+      <button data-act="cycle">[F] Aim</button>
+    </div>
+    <div id="diceBtns" hidden>
+      <button data-bet="0">[1] Bet 5</button>
+      <button data-bet="1">[2] Bet 15</button>
+      <button data-bet="2">[3] All in</button>
+      <button data-bet="3">[4] Bet blood (4 HP for 8c)</button>
+      <button data-bet="x">[Esc] Leave table</button>
+    </div>
+    <div id="hint" style="min-height:2.6em"><i>Press Enter to begin.</i></div>
+    <table border="1"><caption>Squad (max 5)</caption><tbody id="squad"></tbody></table>
+    <b>Event log</b>
+    <div id="log"></div>
+    <table border="1" style="margin-top:6px"><caption>Leaderboard</caption>
+      <thead><tr><th>#</th><th>Name</th><th>Rank</th><th>Sec</th><th>Score</th></tr></thead>
+      <tbody id="board"></tbody></table>
+    <table border="1" id="dead"><caption>Tombstones (<a href="#dead" id="lnkRefresh">refresh</a>)</caption>
+      <tbody id="tombs"></tbody></table>
+  </div>
+</div>
+<hr>
+<h2 id="help">How to play</h2>
+<ul>
+  <li><b>Move / attack:</b> WASD or arrows step one square. Walk into an enemy to strike it. Click any bracketed square to use your piece's pattern.</li>
+  <li><b>Diagonals:</b> every rank keeps the pawn's diagonal capture. Click, or numpad 7 9 1 3, or U I J K (up-left, up-right, down-left, down-right).</li>
+  <li><b>Aim by keyboard:</b> F cycles through bracketed squares, Enter confirms, Esc cancels.</li>
+  <li><b>Bribe [E]:</b> pay an adjacent enemy to join. Wounded pieces are cheaper. Allies follow you and strike on their own.</li>
+  <li><b>Gates [Enter]:</b> stay shut until you kill or bribe enough pieces in the sector. Each of the two gates leads somewhere different. Sector 7 holds the way off the board.</li>
+  <li><b>Altars [P]:</b> pay coins, with enough kills behind you, to become Knight, Bishop, Rook, Queen. Each altar works once.</li>
+  <li><b>Dice [G]:</b> at a tavern door or dice pit you play the house (house wins ties; a blood bet stakes 4 HP to win 8 coins). At a dice shrine you roll once for a blessing or a curse.</li>
+  <li><b>Taverns [T]:</b> 6 coins buys a drink: +HP and +sanity.</li>
+  <li><b>Hazards:</b> mud slows you (enemies get an extra turn). Cursed squares eat sanity. At zero sanity you bleed. Hatched squares are about to be struck: get off them.</li>
+  <li><b>Hover</b> an enemy to see which squares it threatens. <b>M</b> mutes.</li>
+</ul>
+<h2 id="beasts">Bestiary</h2>
+<table border="1">
+  <tr><th>Piece</th><th>Habit</th><th>Bribe</th></tr>
+  <tr><td>Drunk Pawn</td><td>Staggers about. Hits any neighbouring square.</td><td>about 6</td></tr>
+  <tr><td>Crooked Knight</td><td>Leaps in L shapes over anything.</td><td>about 14</td></tr>
+  <tr><td>Tax Bishop</td><td>Aims down diagonals, then collects. Takes your coins.</td><td>about 18</td></tr>
+  <tr><td>Swamp Croc-Rook</td><td>Slow on dry land. Lunges in straight lines.</td><td>about 24</td></tr>
+  <tr><td>Shadow Queen</td><td>All lines are hers. Looking at her costs sanity.</td><td>about 90</td></tr>
+</table>
+
+<script>
+"use strict";
+/* ============================ constants ============================ */
+const W = 320, H = 240, TS = 16, N = 48, FINAL_DEPTH = 7, SQUAD_MAX = 5;
+
+const C = {
+  void:'#0d0b09', ink:'#16120e', bone:'#d8cdb0', boneD:'#a2957a', boneL:'#efe6cc',
+  stone:'#7d786d', stoneD:'#55514a', stoneL:'#a09a8c', rust:'#8c4a26', rustD:'#5e2f19',
+  blood:'#6e1d16', bloodL:'#93332a', olive:'#6b6b35', oliveD:'#44461f', oliveL:'#8f8a4a',
+  mud:'#4e3b26', mudD:'#35281a', mudL:'#6a5233', gold:'#b08d3c', goldD:'#755a22',
+  plum:'#4a3a45', plumD:'#2c222a', wood:'#6b4a2a', woodD:'#43301c', char:'#2a2622'
+};
+
+const DIR4 = [[0,-1],[1,0],[0,1],[-1,0]];
+const DIAG = [[-1,-1],[1,-1],[-1,1],[1,1]];
+const DIR8 = DIR4.concat(DIAG);
+const LEAPS = [[1,-2],[2,-1],[2,1],[1,2],[-1,2],[-2,1],[-2,-1],[-1,-2]];
+
+const RANKS = ['PAWN','KNIGHT','BISHOP','ROOK','QUEEN'];
+const RANK = {
+  PAWN:   { hp:18, atk:3, sprite:'pawn' },
+  KNIGHT: { hp:23, atk:5, sprite:'knight', cost:20,  kills:3  },
+  BISHOP: { hp:27, atk:6, sprite:'bishop', cost:35,  kills:8  },
+  ROOK:   { hp:34, atk:7, sprite:'rook',   cost:55,  kills:15 },
+  QUEEN:  { hp:42, atk:9, sprite:'queen',  cost:90, kills:24 }
+};
+
+const FOE = {
+  drunk:  { name:'Drunk Pawn',      hp:5,  atk:1, bribe:6,  coin:[2,5],   sprite:'pawn',   body:C.rust,   shade:C.rustD },
+  knight: { name:'Crooked Knight',  hp:7,  atk:3, bribe:14, coin:[4,9],   sprite:'knight', body:'#5a4a52', shade:C.plumD },
+  bishop: { name:'Tax Bishop',      hp:7,  atk:2, bribe:18, coin:[8,14],  sprite:'bishop', body:C.blood,  shade:'#3f110d' },
+  croc:   { name:'Swamp Croc-Rook', hp:12, atk:4, bribe:24, coin:[8,15],  sprite:'rook',   body:C.olive,  shade:C.oliveD },
+  queen:  { name:'Shadow Queen',    hp:34, atk:6, bribe:90, coin:[40,60], sprite:'queen',  body:'#3b3138', shade:'#1c171b' }
+};
+
+const THEMES = {
+  ruins:   { name:'Marble Ruins',   weights:[.55,.10,.05], ground:1 },
+  swamp:   { name:'Mud Flats',      weights:[.08,.55,.05], ground:0 },
+  waste:   { name:'Olive Waste',    weights:[.15,.15,.06], ground:0 },
+  cursed:  { name:'Cursed Board',   weights:[.20,.10,.38], ground:0 }
+};
+const G_WASTE = 0, G_MARBLE = 1, G_MUD = 2, G_CURSE = 3;
+
+/* ============================ utilities ============================ */
+const $ = id => document.getElementById(id);
+const rnd = n => Math.floor(Math.random() * n);
+const between = (a, b) => a + rnd(b - a + 1);
+const pick = a => a[rnd(a.length)];
+const inMap = (x, y) => x >= 0 && y >= 0 && x < N && y < N;
+const idx = (x, y) => y * N + x;
+const cheb = (a, b) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text !== undefined) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+}
+function store(key, value) {
+  try {
+    if (value === undefined) return localStorage.getItem(key);
+    localStorage.setItem(key, value);
+  } catch (e) { /* private mode */ }
+  return null;
+}
+
+/* ============================ audio ============================ */
+const Audio8 = {
+  ctx:null, out:null, muted: store('pd_mute') === '1', step:0, timer:null,
+  init() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const ctx = this.ctx = new AC();
+    this.out = ctx.createGain();
+    this.out.gain.value = this.muted ? 0 : 0.5;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200;
+    const delay = ctx.createDelay(1); delay.delayTime.value = 0.23;
+    const fb = ctx.createGain(); fb.gain.value = 0.32;
+    const wet = ctx.createGain(); wet.gain.value = 0.35;
+    this.out.connect(lp); lp.connect(ctx.destination);
+    lp.connect(delay); delay.connect(fb); fb.connect(delay);
+    delay.connect(wet); wet.connect(ctx.destination);
+    this.timer = setInterval(() => this.music(), 360);
+  },
+  tone(freq, dur, type = 'square', vol = 0.12, slide = 0, when = 0) {
+    if (!this.ctx || this.muted) return;
+    const t = this.ctx.currentTime + when;
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq + slide), t + dur);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(this.out);
+    o.start(t); o.stop(t + dur + 0.02);
+  },
+  noise(dur, vol = 0.2, cutoff = 1200) {
+    if (!this.ctx || this.muted) return;
+    const len = Math.floor(this.ctx.sampleRate * dur);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    let hold = 0;
+    for (let i = 0; i < len; i++) {
+      if (i % 4 === 0) hold = Math.random() * 2 - 1;   // crunchy sample-and-hold
+      d[i] = hold * (1 - i / len);
+    }
+    const s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+    s.buffer = buf; f.type = 'lowpass'; f.frequency.value = cutoff; g.gain.value = vol;
+    s.connect(f); f.connect(g); g.connect(this.out); s.start();
+  },
+  sfx(name) {
+    switch (name) {
+      case 'step':  this.noise(0.04, 0.08, 700); break;
+      case 'mud':   this.noise(0.12, 0.2, 350); break;
+      case 'hit':   this.noise(0.1, 0.3, 1800); this.tone(140, 0.1, 'square', 0.1, -80); break;
+      case 'hurt':  this.tone(220, 0.22, 'sawtooth', 0.16, -160); this.noise(0.08, 0.18); break;
+      case 'kill':  this.tone(300, 0.08, 'square', 0.1); this.tone(180, 0.18, 'square', 0.1, -100, 0.07); break;
+      case 'coin':  this.tone(784, 0.06, 'square', 0.07); this.tone(1046, 0.12, 'square', 0.07, 0, 0.06); break;
+      case 'bribe': [392,494,587].forEach((f,i) => this.tone(f, 0.12, 'triangle', 0.2, 0, i * 0.07)); break;
+      case 'dice':  for (let i = 0; i < 7; i++) this.tone(500 + rnd(500), 0.03, 'square', 0.06, 0, i * 0.09); break;
+      case 'win':   [262,330,392,523].forEach((f,i) => this.tone(f, 0.2, 'square', 0.09, 0, i * 0.1)); break;
+      case 'lose':  [220,208,196,147].forEach((f,i) => this.tone(f, 0.25, 'sawtooth', 0.09, 0, i * 0.15)); break;
+      case 'gate':  this.tone(80, 0.9, 'sawtooth', 0.16, 400); this.noise(0.6, 0.12, 600); break;
+      case 'aim':   this.tone(110, 0.2, 'triangle', 0.2, 50); break;
+      case 'no':    this.tone(90, 0.12, 'square', 0.1); break;
+    }
+  },
+  music() {
+    if (!this.ctx || this.muted || this.ctx.state !== 'running') return;
+    const s = this.step++;
+    const bass = [55,55,65.4,55,49,49,41.2,49];
+    if (s % 4 === 0) this.tone(bass[(s / 4) % 8], 1.3, 'triangle', 0.16);
+    const lead = [220,0,262,0,330,311,0,0,262,0,220,0,0,196,208,0];
+    const n = lead[s % 16];
+    if (n && Math.floor(s / 32) % 3 !== 2) this.tone(n, 0.28, 'square', 0.022);
+    if (s % 8 === 6) this.noise(0.05, 0.05, 2500);
+  },
+  toggle() {
+    this.muted = !this.muted;
+    store('pd_mute', this.muted ? '1' : '0');
+    if (this.out) this.out.gain.value = this.muted ? 0 : 0.5;
+    $('btnMute').textContent = 'Sound: ' + (this.muted ? 'OFF' : 'ON');
+  }
+};
+
+/* ============================ pixel art ============================ */
+// o outline is added automatically; # body, + highlight, - shade
+const ART = {
+  pawn: [
+    '............','............','....+##-....','...++###-...','...+####-...','....+##-....',
+    '...+####-...','....+##-....','....+##-....','...++###-...','..++####--..','..+#####--..',
+    '.++######--.','.----------.'],
+  knight: [
+    '....#..#....','....++##....','...++####...','..++#o###-..','.++#####--..','.+##########',
+    '.++##-+###-.','..--..+###-.','.....++##-..','....++###-..','...++####-..','..++#####--.',
+    '.++######--.','.----------.'],
+  bishop: [
+    '.....++.....','.....+-.....','....++#-....','...++#o#-...','..++#o###-..','..+########.',
+    '..++####--..','...++##--...','....+##-....','....+##-....','...++###-...','..++####--..',
+    '.++######--.','.----------.'],
+  rook: [
+    '............','.++..##..--.','.++..##..--.','.++########-.','.+########--.','..++####--..',
+    '..++####--..','..+#####--..','..++####--..','..+#####--..','..++####--..','.++######--.',
+    '.++######--.','------------'],
+  queen: [
+    '.+...++...-.','.+.+.##.-.-.','.++++####--.','..+#######-.','..++#####-..','...++###-...',
+    '....+##-....','....+##-....','...++###-...','...+####-...','..++####--..','..+#####--..',
+    '.++######--.','.----------.']
+};
+
+function makeSprite(shape, body, light, shade, decor) {
+  const rows = ART[shape], w = 14, h = 16;
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const g = cv.getContext('2d');
+  const at = (x, y) => {
+    const row = rows[y - 1];
+    if (!row || x < 1 || x > 12) return '.';
+    return row[x - 1] || '.';
+  };
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const ch = at(x, y);
+    let color = null;
+    if (ch === '#') color = body;
+    else if (ch === '+') color = light;
+    else if (ch === '-') color = shade;
+    else if (ch === 'o') color = C.ink;
+    else if (DIR4.some(([dx, dy]) => at(x + dx, y + dy) !== '.')) color = C.ink;
+    if (color) { g.fillStyle = color; g.fillRect(x, y, 1, 1); }
+  }
+  if (decor) decor(g);
+  return cv;
+}
+const px = (g, color, x, y, w = 1, h = 1) => { g.fillStyle = color; g.fillRect(x, y, w, h); };
+
+const FOE_DECOR = {
+  drunk:  g => { px(g,C.oliveD,11,7,2,5); px(g,C.oliveL,11,6,1,2); px(g,C.bloodL,5,5); px(g,C.bloodL,8,5); },
+  knight: g => { px(g,C.gold,5,5); px(g,C.ink,6,10,3,1); },
+  bishop: g => { px(g,C.gold,10,9,3,3); px(g,C.goldD,11,10); px(g,C.gold,6,4,2,1); },
+  croc:   g => { for (let x = 3; x < 11; x += 2) { px(g,C.boneL,x,9); px(g,C.boneL,x+1,10); }
+                 px(g,C.gold,4,6); px(g,C.gold,9,6); px(g,C.ink,3,9,8,1); },
+  queen:  g => { px(g,C.bloodL,5,5); px(g,C.bloodL,8,5); px(g,C.boneD,6,2,2,1); }
+};
+
+const SPR = { hero:{}, foe:{}, ally:{} };
+for (const r of RANKS) SPR.hero[r] = makeSprite(RANK[r].sprite, C.bone, C.boneL, C.boneD,
+  g => { px(g,C.bloodL,5,10,4,1); });
+for (const k in FOE) {
+  const f = FOE[k];
+  SPR.foe[k] = makeSprite(f.sprite, f.body, C.stone, f.shade, FOE_DECOR[k]);
+  SPR.ally[k] = makeSprite(f.sprite, C.boneD, C.bone, '#6f654f', g => { px(g,C.olive,4,10,6,2); });
+}
+
+/* ---- tiles ---- */
+function seeded(seed) {
+  let s = seed >>> 0 || 1;
+  return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+}
+function canvas16(draw) {
+  const cv = document.createElement('canvas'); cv.width = cv.height = TS;
+  draw(cv.getContext('2d'));
+  return cv;
+}
+const GROUND = [
+  ['#57502f','#4b4528','#665c38','#3f3a22'],   // waste
+  ['#8a8473','#77715f','#9c9584','#5d584b'],   // marble
+  ['#4a3925','#3b2d1d','#5a472d','#2c2216'],   // mud
+  ['#3b2a2e','#2f2126','#4a3136','#1f161a']    // cursed
+];
+const TILES = GROUND.map((pal, type) => [0,1,2,3].map(v => [0,1].map(shadeBit => canvas16(g => {
+  const r = seeded(type * 97 + v * 13 + 5);
+  px(g, pal[shadeBit ? 1 : 0], 0, 0, 16, 16);          // faint chessboard
+  for (let i = 0; i < 26; i++) px(g, pal[1 + Math.floor(r() * 3)], Math.floor(r()*16), Math.floor(r()*16), 1 + (r() < .3), 1);
+  if (type === G_MARBLE) {
+    px(g, pal[2], 0, 0, 16, 1); px(g, pal[3], 0, 15, 16, 1);
+    let x = Math.floor(r() * 12);
+    if (v > 1) for (let y = 2; y < 14; y++) { x += r() < .5 ? 0 : 1; px(g, pal[3], x, y); }
+  } else if (type === G_MUD) {
+    for (let i = 0; i < 3; i++) { const x = Math.floor(r()*10), y = Math.floor(r()*13); px(g,pal[3],x,y,5,2); px(g,'#6f5c3e',x+1,y,2,1); }
+  } else if (type === G_CURSE) {
+    if (v === 0) { px(g,C.blood,7,3,2,10); px(g,C.blood,4,6,8,2); }
+    if (v === 2) { px(g,C.boneD,4,9,5,1); px(g,C.boneD,3,8); px(g,C.boneD,9,10); }
+  } else if (v === 1) {
+    for (let i = 0; i < 4; i++) { const x = 2 + Math.floor(r()*12), y = 4 + Math.floor(r()*9); px(g,C.oliveL,x,y,1,3); px(g,C.oliveL,x+1,y+1,1,2); }
+  }
+}))));
+
+const OBJ = {
+  column: canvas16(g => { px(g,C.ink,3,2,10,14); px(g,C.stoneL,4,3,3,10); px(g,C.stone,7,3,3,10); px(g,C.stoneD,10,3,2,10);
+                          px(g,C.stoneL,2,12,12,2); px(g,C.stoneD,2,14,12,2); px(g,C.ink,6,3,2,2); px(g,C.ink,10,3,2,3); }),
+  tree:   canvas16(g => { px(g,C.woodD,7,4,3,12); px(g,C.wood,7,4,1,12); px(g,C.woodD,3,3,2,2); px(g,C.woodD,4,5,3,2);
+                          px(g,C.woodD,10,6,3,2); px(g,C.woodD,12,2,2,5); px(g,C.woodD,8,1,2,3); px(g,C.ink,5,15,7,1); }),
+  rock:   canvas16(g => { px(g,C.ink,2,6,12,9); px(g,C.ink,4,4,8,2); px(g,C.stoneD,3,7,10,7); px(g,C.stone,4,5,7,6); px(g,C.stoneL,5,6,3,2); }),
+  shack:  canvas16(g => { px(g,C.woodD,0,0,16,16); for (let y = 1; y < 16; y += 4) px(g,C.wood,0,y,16,3);
+                          px(g,C.ink,5,0,1,5); px(g,C.ink,11,8,1,5); }),
+  roof:   canvas16(g => { px(g,C.rustD,0,0,16,16); for (let y = 0; y < 16; y += 4) for (let x = (y % 8 ? 2 : 0); x < 16; x += 5) px(g,C.rust,x,y,4,3); }),
+  tavern: canvas16(g => { px(g,C.woodD,0,0,16,16); px(g,C.ink,3,3,10,13); px(g,C.mudD,4,4,8,12);
+                          px(g,C.gold,5,6,2,4); px(g,C.goldD,10,11); px(g,C.boneD,3,0,10,3); px(g,C.blood,5,1,6,1); }),
+  pit:    canvas16(g => { px(g,C.ink,1,3,14,11); px(g,C.blood,2,4,12,9); px(g,C.bone,3,5,5,5); px(g,C.ink,5,7);
+                          px(g,C.boneD,9,7,5,5); px(g,C.ink,10,8); px(g,C.ink,12,10); }),
+  shrine: canvas16(g => { px(g,C.ink,2,13,12,3); px(g,C.stoneD,3,13,10,2); px(g,C.ink,3,2,10,11); px(g,C.bone,4,3,8,8);
+                          for (const [x,y] of [[5,4],[9,4],[7,6],[5,8],[9,8]]) px(g,C.blood,x,y,2,2); px(g,C.stone,5,11,6,2); }),
+  shrineUsed: canvas16(g => { px(g,C.ink,2,13,12,3); px(g,C.stoneD,3,12,10,3); px(g,C.stoneD,5,10,4,2); px(g,C.stone,5,10,2,1); }),
+  altar:  canvas16(g => { px(g,C.ink,1,8,14,8); px(g,C.stone,2,9,12,3); px(g,C.stoneD,4,12,8,3); px(g,C.stoneL,2,9,12,1);
+                          px(g,C.gold,6,3,4,2); px(g,C.gold,5,1,1,3); px(g,C.gold,10,1,1,3); px(g,C.gold,7,1,2,2); px(g,C.goldD,6,5,4,1); }),
+  altarUsed: canvas16(g => { px(g,C.ink,1,8,14,8); px(g,C.stoneD,2,9,12,3); px(g,C.char,4,12,8,3); px(g,C.ink,7,9,1,4); }),
+  gate:   canvas16(g => { px(g,C.ink,1,0,14,16); px(g,C.stone,2,1,12,15); px(g,C.ink,4,4,8,12); px(g,C.char,5,5,6,11);
+                          px(g,C.stoneL,2,1,12,1); px(g,C.stoneD,12,2,2,14); px(g,C.boneD,7,2,2,2); }),
+  grave:  canvas16(g => { px(g,C.ink,4,2,8,13); px(g,C.ink,3,4,10,11); px(g,C.stone,4,4,8,10); px(g,C.stone,5,3,6,1);
+                          px(g,C.ink,7,5,2,6); px(g,C.ink,6,6,4,2); px(g,C.mudL,2,14,12,2); }),
+  chest:  canvas16(g => { px(g,C.ink,2,6,12,9); px(g,C.wood,3,7,10,7); px(g,C.woodD,3,10,10,1); px(g,C.gold,7,9,2,3); px(g,C.stoneD,4,7,1,7); px(g,C.stoneD,11,7,1,7); }),
+  coin:   canvas16(g => { px(g,C.ink,5,8,7,6); px(g,C.goldD,6,9,5,4); px(g,C.gold,7,9,3,3); px(g,C.boneD,7,9); })
+};
+const BLOCKING = { column:1, tree:1, rock:1, shack:1, roof:1, grave:1, chest:1 };
+
+/* ---- 3x5 font ---- */
+const GLYPHS = {
+  A:'25755',B:'65656',C:'34443',D:'65556',E:'74647',F:'74644',G:'34553',H:'55755',I:'72227',J:'11152',
+  K:'55655',L:'44447',O:'25552',P:'65644',Q:'25563',R:'65655',S:'34216',T:'72222',
+  U:'55557',V:'55552',X:'55255',Y:'55222',Z:'71247',
+  0:'75557',1:'26227',2:'61247',3:'61216',4:'55711',5:'74616',6:'34757',7:'71222',8:'75757',9:'75716',
+  '.':'00002',',':'00024','!':'22202','?':'61202',':':'02020','-':'00700','+':'02720','/':'11244',
+  "'":'22000','(':'24442',')':'21112','[':'64446',']':'31113','=':'07070','>':'42124','<':'12421','*':'05250','%':'51245',' ':'00000'
+};
+// M, N and W are unreadable at 3 pixels wide, so they get 5.
+const WIDE = { M:[17,27,21,17,17], N:[17,25,21,19,17], W:[17,17,21,27,17] };
+// Cyrillic. Letters shaped like Latin ones reuse those glyphs.
+Object.assign(GLYPHS, {
+  'А':GLYPHS.A, 'Б':'74656', 'В':GLYPHS.B, 'Г':'74444', 'Е':GLYPHS.E, 'Ё':'74647', 'З':'61216', 'К':GLYPHS.K,
+  'Л':'33555', 'Н':GLYPHS.H, 'О':GLYPHS.O, 'П':'75555', 'Р':GLYPHS.P, 'С':GLYPHS.C, 'Т':GLYPHS.T, 'У':'55316',
+  'Х':GLYPHS.X, 'Ч':'55311', 'Ь':'44656', 'Э':'61316', 'Я':'35355',
+  'Є':'34643', 'І':GLYPHS.I, 'Ї':'50222', 'Ө':'25752', 'Ү':GLYPHS.Y
+});
+Object.assign(WIDE, {
+  'М':WIDE.M,
+  'Д':[6,10,10,31,17], 'Ж':[21,21,14,21,21], 'И':[17,19,21,25,17], 'Й':[17,19,21,25,17],
+  'Ф':[14,21,21,14,4], 'Ц':[18,18,18,31,1], 'Ш':[21,21,21,21,31], 'Щ':[20,20,20,31,1],
+  'Ъ':[24,8,14,9,14], 'Ы':[17,17,29,19,29], 'Ю':[18,21,29,21,18], 'Ң':[18,18,30,19,1]
+});
+
+// Accents sit above the cap height so the letters keep all five rows.
+const MARKS = { 'Ё':[0,2], 'Й':[1,2,3] };
+
+// Anything without a pixel glyph is drawn with the browser's monospace font,
+// then thresholded so it stays hard-edged like the rest of the screen.
+const runCache = new Map();
+function systemRun(s, color) {
+  const key = color + s;
+  let cv = runCache.get(key);
+  if (cv) return cv;
+  cv = document.createElement('canvas');
+  const g = cv.getContext('2d', { willReadFrequently:true });
+  const font = '8px monospace';
+  g.font = font;
+  cv.width = Math.max(1, Math.ceil(g.measureText(s).width));
+  cv.height = 11;
+  g.font = font; g.fillStyle = color;     // resizing resets the context
+  g.fillText(s, 0, 8);
+  const img = g.getImageData(0, 0, cv.width, cv.height);
+  for (let i = 3; i < img.data.length; i += 4) img.data[i] = img.data[i] > 96 ? 255 : 0;
+  g.putImageData(img, 0, 0);
+  if (runCache.size > 200) runCache.clear();
+  runCache.set(key, cv);
+  return cv;
+}
+// Split a string into pixel glyphs and runs of characters the font lacks.
+function pieces(s) {
+  const out = [];
+  let run = '';
+  const flush = () => { if (run) out.push({ run }); run = ''; };
+  for (const ch of String(s).normalize('NFC')) {
+    const up = ch.toUpperCase();
+    if (WIDE[up]) { flush(); out.push({ cols:5, rows:WIDE[up], mark:MARKS[up] }); }
+    else if (GLYPHS[up]) { flush(); out.push({ cols:3, rows:GLYPHS[up], mark:MARKS[up] }); }
+    else run += ch;
+  }
+  flush();
+  return out;
+}
+const pieceWidth = p => p.run ? systemRun(p.run, C.ink).width + 1 : p.cols + 1;
+const textWidth = (s, scale = 1) => pieces(s).reduce((w, p) => w + pieceWidth(p), -1) * scale;
+function text(s, x, y, color = C.bone, scale = 1, shadow = true) {
+  if (shadow) text(s, x + scale, y + scale, C.ink, scale, false);
+  ctx.fillStyle = color;
+  let at = x;
+  for (const p of pieces(s)) {
+    if (p.run) {
+      const cv = systemRun(p.run, color);
+      ctx.drawImage(cv, at, y - 2 * scale, cv.width * scale, cv.height * scale);
+    } else {
+      for (const c of p.mark || []) ctx.fillRect(at + c * scale, y - 2 * scale, scale, scale);
+      for (let r = 0; r < 5; r++) {
+        const bits = +p.rows[r];
+        for (let c = 0; c < p.cols; c++) if (bits & (1 << (p.cols - 1 - c))) ctx.fillRect(at + c * scale, y + r * scale, scale, scale);
+      }
+    }
+    at += pieceWidth(p) * scale;
+  }
+}
+const centered = (s, y, color, scale = 1) => text(s, Math.floor((W - textWidth(s, scale)) / 2), y, color, scale);
+
+/* ============================ game state ============================ */
+let S = null;                 // current run
+let mode = 'title';           // title | play | dice | dead | win
+let world = { tombstones:[], leaderboard:[] };
+let fx = [], shake = 0, flash = 0, banner = null;
+let hover = null, aimIndex = -1, lockUntil = 0;
+
+function newRun() {
+  S = {
+    rank:'PAWN', hp:RANK.PAWN.hp, sanity:100, coins:10, kills:0, recruited:0,
+    depth:1, turn:0, theme:'waste', allies:[], trail:[], over:false, cause:'', dice:null,
+    player:{ x:0, y:0, rx:0, ry:0 }
+  };
+  $('log').textContent = '';
+  mode = 'play';
+  fx = []; flash = 0; shake = 0;
+  genSector('waste');
+  log('You are a white pawn. Nobody is moving you anymore.', 'sys');
+  log('Break the seal on a gate: kill or bribe ' + S.need + ' pieces.', 'sys');
+  refreshHud();
+}
+
+/* ============================ world generation ============================ */
+function valueNoise(seed, cell) {
+  const r = seeded(seed), n = Math.ceil(N / cell) + 2;
+  const grid = Array.from({ length:n * n }, r);
+  return (x, y) => {
+    const gx = x / cell, gy = y / cell, ix = Math.floor(gx), iy = Math.floor(gy);
+    const fx_ = gx - ix, fy = gy - iy;
+    const v = (a, b) => grid[b * n + a];
+    const top = v(ix, iy) * (1 - fx_) + v(ix + 1, iy) * fx_;
+    const bot = v(ix, iy + 1) * (1 - fx_) + v(ix + 1, iy + 1) * fx_;
+    return top * (1 - fy) + bot * fy;
+  };
+}
+
+const objAt = (x, y) => S.obj[idx(x, y)];
+const walkable = (x, y) => inMap(x, y) && !(S.obj[idx(x, y)] && BLOCKING[S.obj[idx(x, y)].type]);
+const foeAt = (x, y) => S.foes.find(f => f.x === x && f.y === y && f.hp > 0);
+const allyAt = (x, y) => S.allies.find(a => a.x === x && a.y === y && a.hp > 0);
+const playerAt = (x, y) => S.player.x === x && S.player.y === y;
+const free = (x, y) => walkable(x, y) && !foeAt(x, y) && !allyAt(x, y) && !playerAt(x, y);
+
+function randomSpot(minDist, pad = 2) {
+  for (let i = 0; i < 600; i++) {
+    const x = between(pad, N - 1 - pad), y = between(pad, N - 1 - pad);
+    if (!S.obj[idx(x, y)] && cheb({ x, y }, S.player) >= minDist && !foeAt(x, y)) return { x, y };
+  }
+  return null;
+}
+function place(type, minDist, extra) {
+  const p = randomSpot(minDist, 3);
+  if (!p) return null;
+  S.obj[idx(p.x, p.y)] = Object.assign({ type }, extra);
+  return p;
+}
+// Clear an L-shaped corridor so the target is always reachable from the start.
+function carve(a, b) {
+  let x = a.x, y = a.y;
+  const clear = () => { const o = S.obj[idx(x, y)]; if (o && ['column','tree','rock'].includes(o.type)) S.obj[idx(x, y)] = null; };
+  while (x !== b.x) { x += Math.sign(b.x - x); clear(); }
+  while (y !== b.y) { y += Math.sign(b.y - y); clear(); }
+}
+function reachable(from, to) {
+  const seen = new Uint8Array(N * N), q = [[from.x, from.y]];
+  seen[idx(from.x, from.y)] = 1;
+  while (q.length) {
+    const [x, y] = q.pop();
+    if (x === to.x && y === to.y) return true;
+    for (const [dx, dy] of DIR4) {
+      const a = x + dx, b = y + dy;
+      if (walkable(a, b) && !seen[idx(a, b)]) { seen[idx(a, b)] = 1; q.push([a, b]); }
+    }
+  }
+  return false;
+}
+
+function buildTavern(cx, cy) {
+  for (let dy = -3; dy <= 2; dy++) for (let dx = -3; dx <= 3; dx++) {
+    const x = cx + dx, y = cy + dy;
+    if (!inMap(x, y)) continue;
+    S.obj[idx(x, y)] = null;
+    if (Math.abs(dx) <= 2 && dy >= -2 && dy <= 0) S.obj[idx(x, y)] = { type: dy === 0 ? 'shack' : 'roof' };
+  }
+  S.obj[idx(cx, cy)] = { type:'tavern' };
+}
+
+function genSector(theme) {
+  const t = THEMES[theme];
+  S.theme = theme;
+  S.ground = new Uint8Array(N * N);
+  S.variant = new Uint8Array(N * N);
+  S.obj = new Array(N * N).fill(null);
+  S.foes = [];
+  S.seen = new Uint8Array(N * N);
+  S.sectorKills = 0;
+  S.need = Math.min(3 + S.depth, 8);
+  S.player.x = S.player.rx = 24; S.player.y = S.player.ry = 24;
+
+  const seed = rnd(1e9);
+  const nm = valueNoise(seed + 1, 7), nu = valueNoise(seed + 2, 6), nc = valueNoise(seed + 3, 5);
+  const [wMarble, wMud, wCurse] = t.weights;
+  // Rank each noise field so theme weights are actual coverage fractions.
+  const cut = (noise, frac) => {
+    const vals = [];
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) vals.push(noise(x, y));
+    vals.sort((a, b) => b - a);
+    return vals[Math.floor(frac * (vals.length - 1))];
+  };
+  const cm = cut(nm, wMarble), cu = cut(nu, wMud), cc = cut(nc, wCurse);
+
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = idx(x, y);
+    let g = t.ground === 1 ? G_MARBLE : G_WASTE;
+    if (nm(x, y) > cm) g = G_MARBLE;
+    if (nu(x, y) > cu) g = G_MUD;
+    if (nc(x, y) > cc) g = G_CURSE;
+    if (cheb({ x, y }, S.player) < 4) g = t.ground === 1 ? G_MARBLE : G_WASTE;
+    S.ground[i] = g;
+    S.variant[i] = rnd(4);
+    const edge = x === 0 || y === 0 || x === N - 1 || y === N - 1;
+    const clutter = g === G_MARBLE ? 'column' : g === G_MUD ? 'tree' : 'rock';
+    const chance = g === G_MARBLE ? .09 : g === G_MUD ? .05 : .055;
+    if (edge) S.obj[i] = { type: 'rock' };
+    else if (cheb({ x, y }, S.player) > 2 && Math.random() < chance) S.obj[i] = { type: clutter };
+  }
+
+  const keyPoints = [];
+  // A tavern is always a short walk from where you wake.
+  const tx = 24 + pick([-1, 1]) * between(6, 9), ty = 24 + between(-6, 6);
+  buildTavern(tx, ty); keyPoints.push({ x:tx, y:ty + 1 });
+  const far = randomSpot(14, 6);
+  if (far && Math.abs(far.x - tx) + Math.abs(far.y - ty) > 10) { buildTavern(far.x, far.y); keyPoints.push({ x:far.x, y:far.y + 1 }); }
+
+  const add = (type, dist, extra) => { const p = place(type, dist, extra); if (p) keyPoints.push(p); return p; };
+  add('altar', 6); add('altar', 14);
+  add('pit', 5); add('pit', 12);
+  add('shrine', 7); add('shrine', 12); add('shrine', 16);
+
+  // Two gates in opposite halves, each to a different theme.
+  const others = Object.keys(THEMES).filter(k => k !== theme).sort(() => Math.random() - .5);
+  const side = pick([0, 1]);
+  const spots = side
+    ? [{ x:between(4, 10), y:between(6, 41) }, { x:between(37, 43), y:between(6, 41) }]
+    : [{ x:between(6, 41), y:between(4, 10) }, { x:between(6, 41), y:between(37, 43) }];
+  spots.forEach((p, n) => {
+    S.obj[idx(p.x, p.y)] = { type:'gate', to: S.depth >= FINAL_DEPTH ? null : others[n] };
+    keyPoints.push(p);
+  });
+
+  for (let i = 0; i < 9; i++) place('chest', 6);
+  for (let i = 0; i < 26; i++) place('coin', 3, { amt: between(1, 4) });
+
+  // Graves of other players who died at this depth.
+  world.tombstones.filter(s => s.depth === S.depth).slice(0, 14).forEach(s => {
+    let x = Math.max(1, Math.min(N - 2, s.x | 0)), y = Math.max(1, Math.min(N - 2, s.y | 0));
+    for (let i = 0; i < 40 && (S.obj[idx(x, y)] || cheb({ x, y }, S.player) < 2); i++) {
+      x = Math.max(1, Math.min(N - 2, x + between(-2, 2))); y = Math.max(1, Math.min(N - 2, y + between(-2, 2)));
+    }
+    if (!S.obj[idx(x, y)] && cheb({ x, y }, S.player) >= 2) S.obj[idx(x, y)] = { type:'grave', tomb:s };
+  });
+
+  keyPoints.forEach(p => { if (!reachable(S.player, p)) carve(S.player, p); });
+  // Carving cannot pass through buildings or graves; clear whatever still blocks.
+  keyPoints.forEach(p => {
+    if (reachable(S.player, p)) return;
+    let x = S.player.x, y = S.player.y;
+    while (x !== p.x || y !== p.y) {
+      if (x !== p.x) x += Math.sign(p.x - x); else y += Math.sign(p.y - y);
+      const o = S.obj[idx(x, y)];
+      if (o && BLOCKING[o.type]) S.obj[idx(x, y)] = null;
+    }
+  });
+
+  const count = 8 + S.depth * 3;
+  for (let i = 0; i < count; i++) spawnFoe(pickKind(), 8);
+  for (let i = 0; i < 3; i++) spawnFoe('drunk', 5);
+  if (S.depth >= 3 && (S.depth === FINAL_DEPTH || Math.random() < .45)) spawnFoe('queen', 14);
+
+  // Squad arrives with you.
+  S.trail = [];
+  S.allies.forEach(a => {
+    const p = nearFree(S.player.x, S.player.y) || { x:S.player.x, y:S.player.y };
+    a.x = a.rx = p.x; a.y = a.ry = p.y;
+    a.hp = Math.min(a.max, a.hp + 3);
+  });
+  banner = { title: 'SECTOR ' + S.depth, sub: t.name, until: performance.now() + 2200 };
+  reveal();
+}
+
+function pickKind() {
+  const d = S.depth;
+  const table = [['drunk', Math.max(2, 9 - d * 1.5)], ['knight', d > 1 ? 1.5 + d * .4 : 1.2], ['bishop', d > 1 ? .6 + d * .4 : .3],
+                 ['croc', d === 1 ? .2 : S.theme === 'swamp' ? 2.5 : .6 + d * .3]];
+  let r = Math.random() * table.reduce((s, e) => s + e[1], 0);
+  for (const [k, w] of table) if ((r -= w) <= 0) return k;
+  return 'drunk';
+}
+function spawnFoe(kind, minDist) {
+  const p = randomSpot(minDist);
+  if (!p) return null;
+  const def = FOE[kind];
+  const hp = def.hp + Math.floor((S.depth - 1) * (kind === 'queen' ? 3 : 1));
+  const f = { kind, x:p.x, y:p.y, rx:p.x, ry:p.y, hp, max:hp, atk: def.atk + Math.floor((S.depth - 1) / 3), aim:null, clock:rnd(2), angry:false };
+  S.foes.push(f);
+  return f;
+}
+function nearFree(x, y) {
+  for (let r = 1; r <= 5; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+    if (Math.max(Math.abs(dx), Math.abs(dy)) === r && free(x + dx, y + dy)) return { x:x + dx, y:y + dy };
+  }
+  return null;
+}
+function reveal() {
+  const p = S.player;
+  for (let y = p.y - 8; y <= p.y + 8; y++) for (let x = p.x - 11; x <= p.x + 11; x++) if (inMap(x, y)) S.seen[idx(x, y)] = 1;
+}
+
+/* ============================ patterns ============================ */
+// Squares reachable along rays; a ray stops at walls and at the first piece.
+function rays(from, dirs, range) {
+  const out = [];
+  for (const [dx, dy] of dirs) for (let n = 1; n <= range; n++) {
+    const x = from.x + dx * n, y = from.y + dy * n;
+    if (!walkable(x, y)) break;
+    out.push({ x, y, dx, dy, n });
+    if (foeAt(x, y) || allyAt(x, y) || playerAt(x, y)) break;
+  }
+  return out;
+}
+const steps = (from, offs) => offs.map(([dx, dy]) => ({ x:from.x + dx, y:from.y + dy, dx, dy, n:1 })).filter(p => walkable(p.x, p.y));
+
+// Every square the player may click this turn.
+function playerTargets() {
+  const p = S.player;
+  const orth = steps(p, DIR4);
+  let special = [];
+  switch (S.rank) {
+    case 'PAWN':   special = steps(p, DIAG).filter(q => foeAt(q.x, q.y)); break;
+    case 'KNIGHT': special = steps(p, LEAPS); break;
+    case 'BISHOP': special = rays(p, DIAG, 5); break;
+    case 'ROOK':   special = rays(p, DIR4, 6).filter(q => q.n > 1); break;
+    case 'QUEEN':  special = rays(p, DIR8, 6).filter(q => q.n > 1 || (q.dx && q.dy)); break;
+  }
+  return orth.concat(special).filter(q => !allyAt(q.x, q.y) || cheb(p, q) === 1);
+}
+// Squares a piece of this kind can strike (used by foes and allies alike).
+function strikeSquares(u) {
+  switch (u.kind) {
+    case 'drunk':  return steps(u, DIR8);
+    case 'knight': return steps(u, LEAPS).concat(steps(u, DIR4));
+    case 'bishop': return rays(u, DIAG, 4).concat(steps(u, DIR4));
+    case 'croc':   return rays(u, DIR4, 3).concat(steps(u, DIAG));
+    case 'queen':  return rays(u, DIR8, 4);
+  }
+  return [];
+}
+
+/* ============================ player actions ============================ */
+function busy() { return mode !== 'play' || performance.now() < lockUntil; }
+
+function tryStep(dx, dy) {
+  if (busy()) return;
+  const p = S.player, x = p.x + dx, y = p.y + dy;
+  if (!inMap(x, y)) return;
+  aimIndex = -1;
+  const o = objAt(x, y);
+  const diagonal = dx !== 0 && dy !== 0;
+  if (foeAt(x, y)) return act({ x, y, n:1, dx, dy });
+  if (o && o.type === 'chest') return openChest(x, y);
+  if (o && o.type === 'grave') return readGrave(o);
+  if (diagonal && S.rank !== 'BISHOP' && S.rank !== 'QUEEN') { say('A ' + S.rank.toLowerCase() + ' only goes diagonally to capture.'); return; }
+  if (!walkable(x, y)) { Audio8.sfx('no'); return; }
+  act({ x, y, n:1, dx, dy });
+}
+
+function act(target) {
+  if (busy()) return;
+  const p = S.player;
+  const f = foeAt(target.x, target.y);
+  const diagonal = target.x !== p.x && target.y !== p.y;
+  let slow = false;
+  if (f) {
+    let dmg = RANK[S.rank].atk;
+    if (S.rank === 'PAWN' && diagonal) dmg *= 2;
+    if (S.rank !== 'PAWN') dmg += Math.floor(((target.n || 1) - 1) / 2);   // momentum
+    const adjacent = cheb(p, f) === 1;
+    lunge(p, f);
+    hurtFoe(f, dmg, 'You');
+    if (f.hp <= 0) { move(target.x, target.y); }
+    else if (!adjacent && S.rank !== 'KNIGHT' && target.dx !== undefined) {
+      move(target.x - target.dx, target.y - target.dy);    // slide up to it
+    }
+  } else {
+    const ally = allyAt(target.x, target.y);
+    if (ally) { ally.x = p.x; ally.y = p.y; }              // swap places
+    move(target.x, target.y);
+    slow = S.ground[idx(p.x, p.y)] === G_MUD && S.rank !== 'KNIGHT';
+    Audio8.sfx(slow ? 'mud' : 'step');
+  }
+  endTurn(slow);
+}
+
+function move(x, y) {
+  const p = S.player;
+  if (x === p.x && y === p.y) return;
+  S.trail.unshift({ x:p.x, y:p.y });
+  S.trail.length = Math.min(S.trail.length, SQUAD_MAX + 2);
+  p.x = x; p.y = y;
+  const o = objAt(x, y);
+  if (o && o.type === 'coin') {
+    S.coins += o.amt; S.obj[idx(x, y)] = null;
+    float('+' + o.amt, x, y, C.gold); Audio8.sfx('coin');
+  }
+  if (S.ground[idx(x, y)] === G_CURSE) loseSanity(2);
+  reveal();
+}
+
+function openChest(x, y) {
+  S.obj[idx(x, y)] = null;
+  const r = Math.random();
+  if (r < .68) { const c = between(7, 15) + S.depth; S.coins += c; log('The chest holds ' + c + ' coins.', 'good'); float('+' + c, x, y, C.gold); Audio8.sfx('coin'); }
+  else if (r < .88) { heal(6); log('Stale bread. +6 HP.', 'good'); Audio8.sfx('coin'); }
+  else { loseSanity(10); log('The chest is full of tiny teeth. -10 sanity.', 'bad'); Audio8.sfx('hurt'); }
+  endTurn(false);
+}
+
+function readGrave(o) {
+  const s = o.tomb;
+  log('HERE LIES ' + s.nick + ', ' + s.rank + '. ' + s.cause_of_death + '.', 'sys');
+  banner = { title: s.nick, sub: s.cause_of_death, until: performance.now() + 2200 };
+  if (!o.looted) {
+    o.looted = true;
+    const c = Math.min(12, Math.floor((s.coins || 0) / 3) + 2);
+    S.coins += c; loseSanity(4);
+    log('You take ' + c + ' coins from the dirt. It feels wrong. -4 sanity.');
+    Audio8.sfx('coin');
+  }
+  endTurn(false);
+}
+
+function hurtFoe(f, dmg, who) {
+  f.hp -= dmg; f.angry = true; f.flash = performance.now() + 140;
+  float('-' + dmg, f.x, f.y, C.boneL);
+  Audio8.sfx('hit');
+  if (f.hp > 0) return;
+  const def = FOE[f.kind];
+  const c = between(def.coin[0], def.coin[1]);
+  S.coins += c; S.kills++; S.sectorKills++;
+  heal(1);
+  burst(f.x, f.y, def.body);
+  log(who + ' felled a ' + def.name + '. +' + c + ' coins.', 'good');
+  Audio8.sfx('kill');
+  S.foes = S.foes.filter(e => e !== f);
+  gateCheck();
+}
+function gateCheck() {
+  if (S.sectorKills === S.need) { log('Somewhere, stone grinds open. The gates are unsealed.', 'sys'); Audio8.sfx('gate'); }
+}
+
+function bribeCost(f) { return Math.ceil(FOE[f.kind].bribe * (0.4 + 0.6 * f.hp / f.max)); }
+function bribeTarget() {
+  const near = S.foes.filter(f => cheb(f, S.player) === 1);
+  if (hover) { const h = near.find(f => f.x === hover.x && f.y === hover.y); if (h) return h; }
+  return near.sort((a, b) => bribeCost(a) - bribeCost(b))[0];
+}
+function doBribe() {
+  if (busy()) return;
+  const f = bribeTarget();
+  if (!f) return say('No enemy is close enough to bribe.');
+  if (S.allies.length >= SQUAD_MAX) return say('Your train is full.');
+  const cost = bribeCost(f);
+  if (S.coins < cost) return say('The ' + FOE[f.kind].name + ' wants ' + cost + ' coins.');
+  S.coins -= cost;
+  S.foes = S.foes.filter(e => e !== f);
+  f.aim = null;
+  f.atk = Math.max(2, f.atk - (f.kind === 'queen' ? 2 : 0));
+  f.hp = Math.min(f.max, f.hp + Math.ceil(f.max / 3));
+  S.allies.push(f);
+  S.recruited++; S.sectorKills++;
+  log('The ' + FOE[f.kind].name + ' pockets ' + cost + ' coins and falls in behind you.', 'good');
+  float('JOINED', f.x, f.y, C.oliveL);
+  Audio8.sfx('bribe');
+  gateCheck();
+  endTurn(false);
+}
+
+function nearObject(type) {
+  const p = S.player;
+  for (const [dx, dy] of [[0,0]].concat(DIR8)) {
+    const x = p.x + dx, y = p.y + dy;
+    if (inMap(x, y) && objAt(x, y) && objAt(x, y).type === type) return objAt(x, y);
+  }
+  return null;
+}
+
+function doPromote() {
+  if (busy()) return;
+  const o = nearObject('altar');
+  if (!o) return say('You need to stand beside a promotion altar.');
+  if (o.used) return say('This altar is cracked and spent.');
+  const next = RANKS[RANKS.indexOf(S.rank) + 1];
+  if (!next) return say('There is nothing higher than a Queen.');
+  const need = RANK[next];
+  if (S.kills < need.kills) return say(next + ' demands ' + need.kills + ' kills. You have ' + S.kills + '.');
+  if (S.coins < need.cost) return say(next + ' demands ' + need.cost + ' coins.');
+  S.coins -= need.cost; S.rank = next; S.hp = need.hp; o.used = true;
+  log('PROMOTION. You are now a ' + next + '.', 'sys');
+  banner = { title: next, sub: 'PROMOTED', until: performance.now() + 2000 };
+  flash = 1; burst(S.player.x, S.player.y, C.gold);
+  Audio8.sfx('win');
+  endTurn(false);
+}
+
+function doDrink() {
+  if (busy()) return;
+  if (!nearObject('tavern')) return say('Find a tavern door.');
+  if (S.coins < 6) return say('The barkeep wants 6 coins.');
+  if (S.hp >= RANK[S.rank].hp && S.sanity >= 100) return say('You are not thirsty.');
+  S.coins -= 6; heal(7); S.sanity = Math.min(100, S.sanity + 30);
+  S.allies.forEach(a => { a.hp = Math.min(a.max, a.hp + 3); });
+  log('You drink something brown. +7 HP, +30 sanity. The squad perks up.', 'good');
+  Audio8.sfx('bribe');
+  endTurn(false);
+}
+
+function doPortal() {
+  if (busy()) return;
+  const gate = nearObject('gate');
+  if (!gate) return say('You are not at a gate.');
+  if (S.sectorKills < S.need) return say('Sealed. ' + (S.need - S.sectorKills) + ' more pieces must be killed or bribed.');
+  if (S.depth >= FINAL_DEPTH) {
+    if (S.foes.some(f => f.kind === 'queen')) return say('The Shadow Queen holds this gate. Remove her first.');
+    return finish('walked off the edge of the board', true);
+  }
+  S.depth++;
+  heal(10);
+  Audio8.sfx('gate');
+  flash = 1;
+  genSector(gate.to);
+  log('You descend into sector ' + S.depth + ': ' + THEMES[S.theme].name + '.', 'sys');
+  lockUntil = performance.now() + 350;
+  refreshHud();
+}
+
+function doWait() { if (!busy()) endTurn(false); }
+
+function cycleAim() {
+  if (mode !== 'play') return;
+  const list = playerTargets();
+  if (!list.length) return;
+  aimIndex = (aimIndex + 1) % list.length;
+  say('Aiming. Enter to commit, F for next, Esc to cancel.', true);
+}
+
+/* ============================ dice ============================ */
+const BETS = [5, 15, 'all', 'blood'];
+function doGamble() {
+  if (mode === 'dice') return leaveDice();
+  if (busy()) return;
+  const shrine = nearObject('shrine');
+  if (nearObject('pit') || nearObject('tavern')) {
+    mode = 'dice';
+    S.dice = { you:[1,1], house:[1,1], rolling:0, msg:'HOUSE WINS TIES', bet:0 };
+    log('You sit down at the dice table.', 'sys');
+    refreshHud();
+    return;
+  }
+  if (!shrine) return say('No dice here. Find a tavern, pit or shrine.');
+  if (shrine.used) return say('The shrine has said its piece.');
+  shrine.used = true;
+  const r = 1 + rnd(6);
+  Audio8.sfx('dice');
+  let msg, good = r > 2;
+  if (r === 1) { S.hp = Math.max(1, S.hp - 5); loseSanity(8); msg = 'Wounds open. -5 HP, -8 sanity.'; }
+  else if (r === 2) { spawnNear('knight'); spawnNear('drunk'); msg = 'Something answers. Enemies crawl out.'; }
+  else if (r === 3) { S.coins += 18; msg = '18 coins spill from the stone.'; }
+  else if (r === 4) { heal(99); msg = 'Your cracks seal. Full HP.'; }
+  else if (r === 5) { S.sanity = 100; msg = 'Your mind goes quiet. Full sanity.'; }
+  else {
+    const p = S.allies.length < SQUAD_MAX && nearFree(S.player.x, S.player.y);
+    if (p) {
+      S.allies.push({ kind:'knight', x:p.x, y:p.y, rx:p.x, ry:p.y, hp:10, max:10, atk:3, aim:null, clock:0 });
+      S.recruited++; msg = 'A knight kneels and joins you.';
+    } else { S.coins += 30; msg = '30 coins fall at your feet.'; }
+  }
+  log('Shrine die shows ' + r + '. ' + msg, good ? 'good' : 'bad');
+  banner = { title: 'THE DIE SHOWS ' + r, sub: msg, until: performance.now() + 2400 };
+  endTurn(false);
+}
+function spawnNear(kind) {
+  const p = nearFree(S.player.x, S.player.y);
+  const f = p && spawnFoe(kind, 8);
+  if (f) { f.x = f.rx = p.x; f.y = f.ry = p.y; f.angry = true; }
+}
+function placeBet(n) {
+  if (mode !== 'dice' || S.dice.rolling) return;
+  const d = S.dice;
+  let bet = BETS[n];
+  if (bet === 'blood') {
+    if (S.hp <= 4) return say('You do not have the blood to spare.');
+    S.hp -= 4; d.blood = true; d.bet = 8;
+  } else {
+    if (bet === 'all') bet = S.coins;
+    if (bet <= 0 || bet > S.coins) return say('Your purse is too light.');
+    S.coins -= bet; d.blood = false; d.bet = bet;
+  }
+  d.rolling = performance.now() + 800;
+  d.msg = 'ROLLING...';
+  Audio8.sfx('dice');
+  refreshHud();
+}
+function resolveDice() {
+  const d = S.dice;
+  d.rolling = 0;
+  d.you = [1 + rnd(6), 1 + rnd(6)];
+  d.house = [1 + rnd(6), 1 + rnd(6)];
+  const a = d.you[0] + d.you[1], b = d.house[0] + d.house[1];
+  let pay = 0;
+  if (d.you[0] === 1 && d.you[1] === 1) { loseSanity(10); d.msg = 'SNAKE EYES! -10 SANITY'; }
+  else if (d.you[0] === 6 && d.you[1] === 6) { pay = d.bet * (d.blood ? 2 : 4); d.msg = 'BOXCARS! +' + pay + ' COINS'; }
+  else if (a > b) { pay = d.bet * (d.blood ? 1 : 2); d.msg = 'YOU ' + a + ', HOUSE ' + b + '. +' + pay + ' COINS'; }
+  else d.msg = 'YOU ' + a + ', HOUSE ' + b + '. HOUSE TAKES IT';
+  S.coins += pay;
+  log('Dice: ' + d.msg, pay ? 'good' : 'bad');
+  Audio8.sfx(pay ? 'win' : 'lose');
+  if (S.sanity <= 0) leaveDice();     // the next turn will make you bleed
+  refreshHud();
+}
+function leaveDice() {
+  if (mode !== 'dice' || S.dice.rolling) return;
+  mode = 'play';
+  endTurn(false);
+}
+
+/* ============================ turn engine ============================ */
+function heal(n) { S.hp = Math.min(RANK[S.rank].hp, S.hp + n); }
+function loseSanity(n) { S.sanity = Math.max(0, S.sanity - n); }
+
+function endTurn(slow) {
+  if (S.over) return;
+  S.turn++;
+  alliesAct();
+  foesAct();
+  if (slow && !S.over) foesAct();
+  if (!S.over) {
+    if (S.foes.some(f => f.kind === 'queen' && cheb(f, S.player) <= 5)) loseSanity(1);
+    if (S.sanity <= 0 && S.turn % 2 === 0) damagePlayer(1, 'lost their mind among the squares');
+    const calm = !S.foes.some(f => cheb(f, S.player) <= 5);
+    if (!S.over && calm && S.turn % 3 === 0) heal(1);
+    // The board slowly refills, so a sector can never run out of pieces.
+    if (S.turn % 22 === 0 && S.foes.length < 9 + S.depth * 2) spawnFoe(pickKind(), 12);
+  }
+  lockUntil = performance.now() + (slow ? 190 : 100);
+  refreshHud();
+}
+
+function damagePlayer(n, cause) {
+  if (S.over) return;
+  S.hp -= n;
+  shake = 6; flash = Math.max(flash, .5);
+  float('-' + n, S.player.x, S.player.y, C.bloodL);
+  Audio8.sfx('hurt');
+  if (S.hp <= 0) { S.hp = 0; finish(cause, false); }
+}
+
+function alliesAct() {
+  S.allies.forEach((a, i) => {
+    const reach = strikeSquares(a);
+    const foes = reach.map(q => foeAt(q.x, q.y)).filter(Boolean).sort((m, n) => m.hp - n.hp);
+    if (foes.length) {
+      lunge(a, foes[0]);
+      hurtFoe(foes[0], Math.max(1, a.atk - 1), 'Your ' + FOE[a.kind].name);
+      return;
+    }
+    const goal = S.trail[i] || S.player;
+    if (cheb(a, S.player) > 6) {                // never lose the squad behind a wall
+      const p = nearFree(S.player.x, S.player.y);
+      if (p) { a.x = a.rx = p.x; a.y = a.ry = p.y; }
+      return;
+    }
+    if (a.x === goal.x && a.y === goal.y) return;
+    const best = steps(a, DIR8).filter(q => free(q.x, q.y))
+      .sort((m, n) => Math.hypot(m.x - goal.x, m.y - goal.y) - Math.hypot(n.x - goal.x, n.y - goal.y))[0];
+    if (best && Math.hypot(best.x - goal.x, best.y - goal.y) < Math.hypot(a.x - goal.x, a.y - goal.y)) { a.x = best.x; a.y = best.y; }
+  });
+}
+
+// Walking distance to the player, so foes can get around walls.
+function distanceField() {
+  const d = new Int16Array(N * N).fill(999), q = [idx(S.player.x, S.player.y)];
+  d[q[0]] = 0;
+  for (let head = 0; head < q.length; head++) {
+    const i = q[head], x = i % N, y = (i / N) | 0;
+    if (d[i] >= 18) continue;
+    for (const [dx, dy] of DIR8) {
+      const a = x + dx, b = y + dy;
+      if (walkable(a, b) && d[idx(a, b)] > d[i] + 1) { d[idx(a, b)] = d[i] + 1; q.push(idx(a, b)); }
+    }
+  }
+  return d;
+}
+
+function foeHits(f, victim) {
+  const def = FOE[f.kind];
+  lunge(f, victim);
+  if (victim === S.player) {
+    if (f.kind === 'bishop' && S.coins > 0) {
+      const tax = Math.min(S.coins, between(1, 4));
+      S.coins -= tax; log('The Tax Bishop collects ' + tax + ' coins.', 'bad');
+    }
+    if (f.kind === 'queen') loseSanity(8);
+    log('The ' + def.name + ' strikes you for ' + f.atk + '.', 'bad');
+    damagePlayer(f.atk, 'taken by a ' + def.name + ' in the ' + THEMES[S.theme].name);
+  } else {
+    victim.hp -= f.atk;
+    float('-' + f.atk, victim.x, victim.y, C.rust);
+    Audio8.sfx('hit');
+    if (victim.hp <= 0) {
+      S.allies = S.allies.filter(a => a !== victim);
+      burst(victim.x, victim.y, C.boneD);
+      log('Your ' + FOE[victim.kind].name + ' is gone.', 'bad');
+    }
+  }
+}
+
+function foesAct() {
+  const field = distanceField();
+  for (const f of S.foes.slice()) {
+    if (S.over) return;
+    if (f.aim) {                                   // release a telegraphed strike
+      const hit = f.aim.map(q => playerAt(q.x, q.y) ? S.player : allyAt(q.x, q.y)).filter(Boolean);
+      f.aim.forEach(q => spark(q.x, q.y, f.kind === 'croc' ? C.oliveL : C.bloodL));
+      f.aim = null;
+      if (hit.length) foeHits(f, hit[0]);
+      continue;
+    }
+    const near = cheb(f, S.player);
+    if (near > 6 && !f.angry) {
+      if (Math.random() < .2) wander(f);
+      continue;
+    }
+    const ranged = f.kind === 'bishop' || f.kind === 'croc' || f.kind === 'queen';
+    const reach = strikeSquares(f);
+    const victims = reach.map(q => ({ q, v: playerAt(q.x, q.y) ? S.player : allyAt(q.x, q.y) })).filter(e => e.v)
+      .sort((a, b) => (b.v === S.player) - (a.v === S.player));
+    if (victims.length) {
+      const { q, v } = victims[0];
+      if (f.kind === 'drunk' && Math.random() < .25) { float('HIC', f.x, f.y, C.boneD); continue; }
+      if (ranged && cheb(f, v) > 1) {
+        const line = [];
+        const dx = Math.sign(v.x - f.x), dy = Math.sign(v.y - f.y);
+        const range = f.kind === 'croc' ? 3 : 4;
+        for (let n = 1; n <= range && walkable(f.x + dx * n, f.y + dy * n); n++) line.push({ x:f.x + dx * n, y:f.y + dy * n });
+        f.aim = line.length ? line : [q];
+        Audio8.sfx('aim');
+      } else foeHits(f, v);
+      continue;
+    }
+    f.clock++;
+    if (f.kind === 'croc' && f.clock % 2 && S.ground[idx(f.x, f.y)] !== G_MUD) continue;
+    if (f.kind === 'drunk' && Math.random() < .45) { wander(f); continue; }
+    chase(f, field);
+  }
+}
+function moveOffsets(kind) {
+  return kind === 'knight' ? LEAPS.concat(DIR4) : kind === 'bishop' ? DIAG.concat(DIR4) : kind === 'croc' ? DIR4 : DIR8;
+}
+function wander(f) {
+  const opts = steps(f, moveOffsets(f.kind)).filter(q => free(q.x, q.y));
+  if (opts.length) { const q = pick(opts); f.x = q.x; f.y = q.y; }
+}
+function chase(f, field) {
+  const score = q => field[idx(q.x, q.y)] * 100 + Math.hypot(q.x - S.player.x, q.y - S.player.y);
+  const opts = steps(f, moveOffsets(f.kind)).filter(q => free(q.x, q.y)).sort((a, b) => score(a) - score(b));
+  if (opts.length && score(opts[0]) < score(f)) { f.x = opts[0].x; f.y = opts[0].y; }
+  else if (Math.random() < .3) wander(f);
+}
+
+/* ============================ end of run ============================ */
+function finish(cause, won) {
+  if (!S || S.over) return;
+  S.over = true; S.cause = cause;
+  mode = won ? 'win' : 'dead';
+  lockUntil = performance.now() + 900;
+  log(won ? 'You step off the board. You are free.' : 'You have fallen: ' + cause + '.', 'sys');
+  Audio8.sfx(won ? 'win' : 'lose');
+  refreshHud();
+  submitRun({
+    nick: $('nick').value.trim() || 'nameless', depth: S.depth, coins: Math.min(999999, S.coins),
+    kills: S.kills, allies: S.allies.length, rank: S.rank, cause_of_death: cause,
+    x: S.player.x, y: S.player.y
+  });
+}
+
+const PD_WORLD_KEY = 'pd_world_v1';
+const PD_SEED_WORLD = {
+  tombstones: [
+    { nick:'Vesper', depth:5, rank:'ROOK', cause_of_death:'taken by a Swamp Croc-Rook in the Mud Flats', coins:184, x:22, y:19 },
+    { nick:'Kestrel', depth:4, rank:'BISHOP', cause_of_death:'bled out on cursed marble', coins:112, x:31, y:14 },
+    { nick:'nameless', depth:3, rank:'PAWN', cause_of_death:'taken by a Crooked Knight in the Olive Waste', coins:228, x:7, y:30 },
+    { nick:'Orlov', depth:2, rank:'KNIGHT', cause_of_death:'taxed into ruin by a Tax Bishop', coins:64, x:18, y:31 },
+    { nick:'Sable', depth:1, rank:'PAWN', cause_of_death:'lost their mind among the squares', coins:149, x:11, y:37 }
+  ],
+  leaderboard: [
+    { nick:'Vesper', depth:5, coins:184, kills:21, allies:3, rank:'ROOK', cause_of_death:'taken by a Swamp Croc-Rook in the Mud Flats', score:7284 },
+    { nick:'Kestrel', depth:4, coins:112, kills:16, allies:2, rank:'BISHOP', cause_of_death:'bled out on cursed marble', score:5612 },
+    { nick:'nameless', depth:3, coins:228, kills:15, allies:0, rank:'PAWN', cause_of_death:'taken by a Crooked Knight in the Olive Waste', score:3978 },
+    { nick:'Orlov', depth:2, coins:64, kills:9, allies:1, rank:'KNIGHT', cause_of_death:'taxed into ruin by a Tax Bishop', score:2864 },
+    { nick:'Sable', depth:1, coins:149, kills:11, allies:0, rank:'PAWN', cause_of_death:'lost their mind among the squares', score:1699 }
+  ]
+};
+
+function readLocalWorld() {
+  try {
+    const raw = localStorage.getItem(PD_WORLD_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.tombstones) && Array.isArray(parsed.leaderboard)) return parsed;
+    }
+  } catch (e) { /* private mode */ }
+  return {
+    tombstones: PD_SEED_WORLD.tombstones.slice(),
+    leaderboard: PD_SEED_WORLD.leaderboard.slice()
+  };
+}
+
+function writeLocalWorld(data) {
+  try { localStorage.setItem(PD_WORLD_KEY, JSON.stringify(data)); } catch (e) { /* private mode */ }
+}
+
+async function submitRun(run) {
+  const rankIdx = Math.max(0, RANKS.indexOf(String(run.rank || 'PAWN').toUpperCase()));
+  const cleanNick = (run.nick || 'nameless').slice(0, 16);
+  const displayNick = (window.PS1Support && window.PS1Support.isPatron() && !cleanNick.endsWith(' ★'))
+    ? (cleanNick + ' ★').slice(0, 18) : cleanNick;
+  const score = (run.depth || 1) * 1000 + (run.kills || 0) * 50 + (run.allies || 0) * 100 + (run.coins || 0) + rankIdx * 250;
+  const entry = {
+    nick: displayNick,
+    depth: run.depth || 1,
+    coins: run.coins || 0,
+    kills: run.kills || 0,
+    allies: run.allies || 0,
+    rank: RANKS[rankIdx],
+    cause_of_death: run.cause_of_death || 'unknown',
+    x: run.x || 24,
+    y: run.y || 24,
+    score: score,
+    created: new Date().toISOString()
+  };
+  const data = readLocalWorld();
+  data.tombstones.unshift(entry);
+  data.tombstones = data.tombstones.slice(0, 80);
+  data.leaderboard.push(entry);
+  data.leaderboard.sort((a, b) => (b.score || 0) - (a.score || 0));
+  data.leaderboard = data.leaderboard.slice(0, 10);
+  writeLocalWorld(data);
+  world = data;
+  log('Your name is carved into the Memory Card stones (score ' + score + ').');
+  const box = $('log');
+  const tipLine = document.createElement('div');
+  tipLine.appendChild(document.createTextNode('Liked the run? '));
+  const tipLink = document.createElement('a');
+  tipLink.href = '#support';
+  tipLink.textContent = 'Drop a coin in the DISC-09 tip jar';
+  tipLink.addEventListener('click', ev => {
+    ev.preventDefault();
+    if (window.PS1Support) window.PS1Support.open('Enjoying PAWN DRIFT? Drop a coin to support DISC-09.');
+  });
+  tipLine.appendChild(tipLink);
+  tipLine.appendChild(document.createTextNode('.'));
+  box.appendChild(tipLine);
+  box.scrollTop = box.scrollHeight;
+  renderRecords();
+}
+
+async function loadWorld() {
+  world = readLocalWorld();
+  renderRecords();
+}
+
+/* ============================ HUD ============================ */
+function log(msg, cls) {
+  const box = $('log');
+  box.appendChild(el('div', msg, cls));
+  while (box.childNodes.length > 80) box.removeChild(box.firstChild);
+  box.scrollTop = box.scrollHeight;
+}
+let toast = null;
+function say(msg, quiet) {
+  if (!quiet) Audio8.sfx('no');
+  toast = { msg, until: performance.now() + 2400 };
+  $('hint').textContent = msg;
+}
+
+function contextHint() {
+  if (mode === 'title') return 'Press Enter to begin.';
+  if (mode === 'dead' || mode === 'win') return 'Press R or Enter for a new run.';
+  if (mode === 'dice') return 'Pick a stake with 1-4. Esc leaves the table.';
+  const tips = [];
+  const f = bribeTarget();
+  if (f) tips.push('[E] bribe ' + FOE[f.kind].name + ' (' + bribeCost(f) + 'c)');
+  if (nearObject('tavern')) tips.push('[G] dice, [T] drink (6c)');
+  else if (nearObject('pit')) tips.push('[G] play the dice pit');
+  const sh = nearObject('shrine');
+  if (sh && !sh.used) tips.push('[G] roll the shrine die');
+  const al = nearObject('altar');
+  if (al && !al.used) tips.push('[P] ' + promoText());
+  const gate = nearObject('gate');
+  if (gate) tips.push(S.sectorKills < S.need ? 'Gate sealed (' + (S.need - S.sectorKills) + ' to go)'
+    : '[Enter] ' + (gate.to ? 'descend to ' + THEMES[gate.to].name : 'leave the board'));
+  return tips.join(' | ') || 'Wander. Hover an enemy to see what it threatens.';
+}
+function promoText() {
+  const next = RANKS[RANKS.indexOf(S.rank) + 1];
+  return next ? next + ': ' + RANK[next].cost + ' coins, ' + RANK[next].kills + ' kills' : 'Nothing higher.';
+}
+
+function refreshHud() {
+  $('diceBtns').hidden = mode !== 'dice';
+  $('actions').hidden = mode === 'dice';
+  $('hint').textContent = contextHint();
+  if (!S) return;
+  const max = RANK[S.rank].hp;
+  $('sRank').textContent = S.rank;
+  $('sDepth').textContent = S.depth + ' / ' + FINAL_DEPTH + ' - ' + THEMES[S.theme].name;
+  $('sHp').textContent = S.hp + ' / ' + max;
+  $('bHp').style.width = (100 * S.hp / max) + '%';
+  $('sSan').textContent = S.sanity + ' / 100';
+  $('bSan').style.width = S.sanity + '%';
+  $('sCoins').textContent = S.coins;
+  $('sKills').textContent = S.kills;
+  $('sGate').textContent = S.sectorKills >= S.need ? 'UNSEALED' : 'sealed: ' + S.sectorKills + ' / ' + S.need + ' killed or bribed';
+  $('sPromo').textContent = promoText();
+  const sq = $('squad');
+  sq.textContent = '';
+  if (!S.allies.length) {
+    const tr = el('tr'); tr.appendChild(el('td', 'You walk alone.')); sq.appendChild(tr);
+  }
+  for (const a of S.allies) {
+    const tr = el('tr');
+    tr.append(el('td', FOE[a.kind].name), el('td', 'HP ' + a.hp + '/' + a.max), el('td', 'ATK ' + Math.max(1, a.atk - 1)));
+    sq.appendChild(tr);
+  }
+}
+
+function renderRecords() {
+  const row = cells => { const tr = el('tr'); cells.forEach(c => tr.appendChild(el('td', String(c)))); return tr; };
+  const board = $('board'), tombs = $('tombs');
+  board.textContent = ''; tombs.textContent = '';
+  world.leaderboard.forEach((r, i) => board.appendChild(row([i + 1, r.nick, r.rank, r.depth, r.score])));
+  if (!world.leaderboard.length) board.appendChild(row(['-', 'nobody yet', '', '', '']));
+  world.tombstones.slice(0, 8).forEach(t => tombs.appendChild(row([t.nick, 'sector ' + t.depth, t.cause_of_death])));
+  if (!world.tombstones.length) tombs.appendChild(row(['The ground is undisturbed.']));
+}
+
+/* ============================ effects ============================ */
+function float(msg, x, y, color) { fx.push({ type:'text', msg, x, y, color, t:performance.now(), life:800 }); }
+function spark(x, y, color) { fx.push({ type:'spark', x, y, color, t:performance.now(), life:260 }); }
+function burst(x, y, color) {
+  for (let i = 0; i < 10; i++) fx.push({ type:'bit', x, y, color, vx:(Math.random() - .5) * 40, vy:-Math.random() * 40, t:performance.now(), life:500 });
+}
+function lunge(a, b) { a.lunge = { dx: Math.sign(b.x - a.x), dy: Math.sign(b.y - a.y), t: performance.now() }; }
+
+/* ============================ rendering ============================ */
+const canvas = $('game');
+const ctx = canvas.getContext('2d', { willReadFrequently:true });
+ctx.imageSmoothingEnabled = false;
+let dither = store('pd_dither') !== '0';
+let cam = { x:0, y:0 };
+
+const BAYER = [0,8,2,10, 12,4,14,6, 3,11,1,9, 15,7,13,5];
+const LUTS = BAYER.map(b => {                // one lookup table per matrix cell
+  const step = 18, lut = new Uint8ClampedArray(256);
+  for (let v = 0; v < 256; v++) lut[v] = Math.floor((v + (b + .5) / 16 * step) / step) * step;
+  return lut;
+});
+function applyDither() {
+  const img = ctx.getImageData(0, 0, W, H), d = img.data;
+  for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) {
+    const lut = LUTS[(y & 3) * 4 + (x & 3)];
+    d[i] = lut[d[i]]; d[i + 1] = lut[d[i + 1]]; d[i + 2] = lut[d[i + 2]];
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+function ease(u, now) {
+  const k = 0.3;
+  u.rx += (u.x - u.rx) * k; u.ry += (u.y - u.ry) * k;
+  if (Math.abs(u.x - u.rx) < .02) u.rx = u.x;
+  if (Math.abs(u.y - u.ry) < .02) u.ry = u.y;
+}
+function drawUnit(u, sprite, now, wobble) {
+  ease(u, now);
+  let sx = Math.round(u.rx * TS - cam.x), sy = Math.round(u.ry * TS - cam.y);
+  const travel = Math.min(1, Math.abs(u.x - u.rx) + Math.abs(u.y - u.ry));
+  let hop = Math.round(Math.sin(travel * Math.PI) * 4);
+  if (u.lunge) {
+    const t = (now - u.lunge.t) / 160;
+    if (t >= 1) u.lunge = null;
+    else { const k = Math.sin(t * Math.PI) * 5; sx += Math.round(u.lunge.dx * k); sy += Math.round(u.lunge.dy * k); }
+  }
+  if (sx < -TS || sy < -TS || sx > W || sy > H) return null;
+  ctx.fillStyle = 'rgba(10,8,6,.5)';
+  ctx.fillRect(sx + 3, sy + 13, 10, 2); ctx.fillRect(sx + 4, sy + 12, 8, 4);
+  const lean = wobble ? Math.round(Math.sin(now / 260 + u.x * 3) * 1.4) : 0;
+  if (u.flash && now < u.flash) ctx.globalAlpha = .35;
+  ctx.drawImage(sprite, sx + 1 + lean, sy - 2 - hop);
+  ctx.globalAlpha = 1;
+  return { sx, sy };
+}
+function hpPips(u, at, color) {
+  if (!at || u.hp >= u.max) return;
+  px(ctx, C.ink, at.sx + 2, at.sy - 4, 12, 3);
+  px(ctx, color, at.sx + 3, at.sy - 3, Math.max(1, Math.round(10 * u.hp / u.max)), 1);
+}
+function bracket(x, y, color) {
+  const sx = Math.round(x * TS - cam.x), sy = Math.round(y * TS - cam.y);
+  ctx.fillStyle = color;
+  for (const [ax, ay, hx, vy] of [[1,1,1,1],[14,1,12,1],[1,14,1,12],[14,14,12,12]]) {
+    ctx.fillRect(sx + hx, sy + ay, 3, 1); ctx.fillRect(sx + ax, sy + vy, 1, 3);
+  }
+}
+
+function drawWorld(now) {
+  const p = S.player;
+  const tx = p.rx * TS + TS / 2 - W / 2, ty = p.ry * TS + TS / 2 - H / 2;
+  cam.x = Math.round(tx); cam.y = Math.round(ty);
+  if (shake > .3) { cam.x += Math.round((Math.random() - .5) * shake); cam.y += Math.round((Math.random() - .5) * shake); shake *= .8; }
+  px(ctx, C.void, 0, 0, W, H);
+
+  const x0 = Math.floor(cam.x / TS), y0 = Math.floor(cam.y / TS);
+  const mad = S.sanity < 35;
+  for (let y = y0; y <= y0 + 15; y++) for (let x = x0; x <= x0 + 20; x++) {
+    if (!inMap(x, y)) continue;
+    const i = idx(x, y), sx = x * TS - cam.x, sy = y * TS - cam.y;
+    const wob = mad ? Math.round(Math.sin(now / 300 + y * .9) * (35 - S.sanity) / 12) : 0;
+    ctx.drawImage(TILES[S.ground[i]][S.variant[i]][(x + y) & 1], sx + wob, sy);
+    const o = S.obj[i];
+    if (!o) continue;
+    let key = o.type;
+    if (o.used && (key === 'altar' || key === 'shrine')) key += 'Used';
+    ctx.drawImage(OBJ[key], sx + wob, sy);
+    if (o.type === 'gate') {
+      if (S.sectorKills >= S.need) {
+        for (let n = 0; n < 5; n++) px(ctx, n % 2 ? C.boneD : C.rust, sx + 5 + ((n * 7 + Math.floor(now / 130)) % 6), sy + 5 + ((n * 5 + Math.floor(now / 90)) % 10));
+      } else { px(ctx, C.rustD, sx + 4, sy + 7, 8, 1); px(ctx, C.rustD, sx + 4, sy + 11, 8, 1); }
+    }
+  }
+
+  // telegraphed strikes (hatched)
+  const pulse = Math.floor(now / 220) % 2;
+  for (const f of S.foes) if (f.aim) for (const q of f.aim) {
+    const sx = q.x * TS - cam.x, sy = q.y * TS - cam.y;
+    ctx.fillStyle = pulse ? C.bloodL : C.blood;
+    for (let a = 0; a < 16; a++) for (let b = (a + pulse * 2) % 4; b < 16; b += 4) ctx.fillRect(sx + a, sy + b, 1, 1);
+  }
+  // threat range of the hovered foe
+  const hf = hover && foeAt(hover.x, hover.y);
+  if (hf) {
+    ctx.fillStyle = 'rgba(110,29,22,.55)';
+    for (const q of strikeSquares(hf)) ctx.fillRect(q.x * TS - cam.x + 2, q.y * TS - cam.y + 2, 12, 12);
+  }
+  // legal moves
+  if (mode === 'play') {
+    const list = playerTargets();
+    list.forEach((q, n) => {
+      const isFoe = foeAt(q.x, q.y);
+      bracket(q.x, q.y, n === aimIndex ? (pulse ? C.boneL : C.gold) : isFoe ? C.bloodL : 'rgba(216,205,176,.4)');
+      if (n === aimIndex) bracketFill(q.x, q.y);
+    });
+  }
+  if (hover && inMap(hover.x, hover.y)) bracket(hover.x, hover.y, C.boneL);
+
+  const units = [];
+  for (const f of S.foes) units.push({ u:f, spr:SPR.foe[f.kind], type:'foe' });
+  for (const a of S.allies) units.push({ u:a, spr:SPR.ally[a.kind], type:'ally' });
+  units.push({ u:p, spr:SPR.hero[S.rank], type:'hero' });
+  units.sort((a, b) => a.u.ry - b.u.ry);
+  for (const e of units) {
+    const at = drawUnit(e.u, e.spr, now, e.u.kind === 'drunk' && e.type === 'foe');
+    if (e.type !== 'hero') hpPips(e.u, at, e.type === 'foe' ? C.bloodL : C.oliveL);
+    if (e.type === 'foe' && e.u.aim && at) text('!', at.sx + 12, at.sy - 4, C.boneL);
+  }
+
+  // hallucinations
+  if (mad) {
+    const r = seeded(Math.floor(now / 700) + 3);
+    ctx.globalAlpha = .35;
+    for (let i = 0; i < Math.ceil((35 - S.sanity) / 8); i++) ctx.drawImage(SPR.foe.queen, Math.floor(r() * 300), Math.floor(r() * 220));
+    ctx.globalAlpha = 1;
+  }
+
+  // lantern falloff (the dither pass turns this into PS1 banding)
+  const cx = p.rx * TS - cam.x + 8, cy = p.ry * TS - cam.y + 8;
+  const grd = ctx.createRadialGradient(cx, cy, 50, cx, cy, 190);
+  grd.addColorStop(0, 'rgba(13,11,9,0)');
+  grd.addColorStop(1, S.theme === 'cursed' ? 'rgba(28,8,10,.88)' : 'rgba(13,11,9,.78)');
+  ctx.fillStyle = grd; ctx.fillRect(0, 0, W, H);
+
+  fx = fx.filter(e => now - e.t < e.life);
+  for (const e of fx) {
+    const age = (now - e.t) / e.life;
+    const sx = e.x * TS - cam.x, sy = e.y * TS - cam.y;
+    if (e.type === 'text') text(e.msg, Math.round(sx + 8 - textWidth(e.msg) / 2), Math.round(sy - 2 - age * 12), e.color);
+    else if (e.type === 'spark') { px(ctx, e.color, sx + 3, sy + 7, 10, 2); px(ctx, e.color, sx + 7, sy + 3, 2, 10); }
+    else { const t = age * .5; px(ctx, e.color, Math.round(sx + 8 + e.vx * t), Math.round(sy + 6 + e.vy * t + 90 * t * t), 2, 2); }
+  }
+}
+function bracketFill(x, y) {
+  ctx.fillStyle = 'rgba(176,141,60,.35)';
+  ctx.fillRect(x * TS - cam.x + 1, y * TS - cam.y + 1, 14, 14);
+}
+
+function panel(x, y, w, h) {
+  px(ctx, C.ink, x, y, w, h);
+  px(ctx, C.boneD, x + 1, y + 1, w - 2, h - 2);
+  px(ctx, '#241d16', x + 2, y + 2, w - 4, h - 4);
+}
+
+function drawOverlay(now) {
+  // status strip
+  panel(3, 3, 104, 31);
+  const max = RANK[S.rank].hp;
+  text('HP', 8, 8, C.boneD); px(ctx, C.ink, 20, 8, 52, 5); px(ctx, C.bloodL, 21, 9, Math.round(50 * S.hp / max), 3); text(S.hp, 76, 8);
+  text('SN', 8, 16, C.boneD); px(ctx, C.ink, 20, 16, 52, 5); px(ctx, C.oliveL, 21, 17, Math.round(S.sanity / 2), 3); text(S.sanity, 76, 16);
+  text('COIN ' + S.coins, 8, 25, C.gold);
+  text(S.rank, 104 - 4 - textWidth(S.rank), 25, C.bone);
+
+  // minimap
+  const mx = W - 53, my = 3;
+  panel(mx - 1, my - 1, 52, 52);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const i = idx(x, y);
+    const o = S.obj[i];
+    let c = null;
+    if (o && o.type === 'gate') c = pulseColor(now);
+    else if (!S.seen[i]) continue;
+    else if (o && o.type === 'altar' && !o.used) c = C.gold;
+    else if (o && (o.type === 'tavern' || o.type === 'pit')) c = C.rust;
+    else if (o && o.type === 'shrine' && !o.used) c = C.boneD;
+    else c = o && BLOCKING[o.type] ? C.char : GROUND[S.ground[i]][1];
+    px(ctx, c, mx + 1 + x, my + 1 + y);
+  }
+  for (const f of S.foes) if (cheb(f, S.player) <= 10) px(ctx, C.bloodL, mx + 1 + f.x, my + 1 + f.y);
+  px(ctx, C.boneL, mx + S.player.x, my + S.player.y, 3, 3);
+
+  const gateMsg = S.sectorKills >= S.need ? 'GATES OPEN' : 'SEAL ' + S.sectorKills + '/' + S.need;
+  text('SEC ' + S.depth + '  ' + gateMsg, 5, 38, S.sectorKills >= S.need ? C.boneL : C.boneD);
+
+  // compass arrow to the nearest gate once open
+  if (S.sectorKills >= S.need) {
+    let best = null;
+    for (let i = 0; i < N * N; i++) if (S.obj[i] && S.obj[i].type === 'gate') {
+      const g = { x:i % N, y:(i / N) | 0 };
+      if (!best || cheb(g, S.player) < cheb(best, S.player)) best = g;
+    }
+    if (best && cheb(best, S.player) > 6) {
+      const a = Math.atan2(best.y - S.player.y, best.x - S.player.x);
+      for (let n = 0; n < 6; n++) px(ctx, C.boneL, Math.round(W / 2 + Math.cos(a) * (60 + n)), Math.round(H / 2 + Math.sin(a) * (60 + n)), 2, 2);
+    }
+  }
+
+  const bottom = toast && now < toast.until ? toast.msg : contextHint().split(' | ')[0];
+  if (bottom && mode === 'play') {
+    const s = bottom.slice(0, 76);
+    panel(Math.floor((W - textWidth(s)) / 2) - 5, H - 15, textWidth(s) + 10, 12);
+    centered(s, H - 11, C.bone);
+  }
+  if (banner && now < banner.until) {
+    px(ctx, 'rgba(13,11,9,.8)', 0, 66, W, 34);
+    centered(banner.title, 72, C.boneL, 3);
+    centered(banner.sub.slice(0, 78), 91, C.gold);
+  }
+}
+const pulseColor = now => Math.floor(now / 400) % 2 ? C.boneL : C.bloodL;
+
+function drawDie(x, y, v, body, pip) {
+  px(ctx, C.ink, x - 1, y - 1, 30, 30); px(ctx, body, x, y, 28, 28); px(ctx, 'rgba(0,0,0,.25)', x, y + 24, 28, 4);
+  const spots = { 1:[[1,1]], 2:[[0,0],[2,2]], 3:[[0,0],[1,1],[2,2]], 4:[[0,0],[2,0],[0,2],[2,2]],
+                  5:[[0,0],[2,0],[1,1],[0,2],[2,2]], 6:[[0,0],[2,0],[0,1],[2,1],[0,2],[2,2]] };
+  for (const [a, b] of spots[v]) px(ctx, pip, x + 4 + a * 8, y + 4 + b * 8, 4, 4);
+}
+function drawDice(now) {
+  const d = S.dice;
+  if (d.rolling && now >= d.rolling) resolveDice();
+  if (mode !== 'dice') return;
+  panel(40, 46, 240, 150);
+  px(ctx, '#33401f', 46, 66, 228, 98);
+  centered('THE BONE TABLE', 52, C.gold, 2);
+  const face = v => d.rolling ? 1 + rnd(6) : v;
+  const j = () => d.rolling ? between(-3, 3) : 0;
+  text('YOU', 58, 72, C.bone);
+  drawDie(58 + j(), 82 + j(), face(d.you[0]), C.bone, C.ink); drawDie(92 + j(), 82 + j(), face(d.you[1]), C.bone, C.ink);
+  text('HOUSE', 200, 72, C.bone);
+  drawDie(200 + j(), 82 + j(), face(d.house[0]), C.rustD, C.bone); drawDie(234 + j(), 82 + j(), face(d.house[1]), C.rustD, C.bone);
+  centered(d.msg, 124, C.boneL);
+  centered('COINS ' + S.coins + '    HP ' + S.hp, 138, C.gold);
+  centered('DOUBLE SIX PAYS 4X. SNAKE EYES HURTS.', 152, C.boneD);
+  ['1: BET 5', '2: BET 15', '3: ALL IN', '4: BLOOD'].forEach((s, i) => {
+    const x = 48 + i * 57;
+    panel(x, 168, 54, 13); text(s, x + Math.floor((54 - textWidth(s)) / 2), 172, C.bone);
+  });
+  centered('ESC: LEAVE', 187, C.boneD);
+}
+
+function drawTitle(now) {
+  px(ctx, '#17120d', 0, 0, W, H);
+  // receding board
+  for (let r = 0; r < 12; r++) {
+    const y = 130 + r * r * 0.8 + r * 3, h = r * 1.6 + 4, cw = 10 + r * 6;
+    const off = ((now / 60) % (cw * 2));
+    for (let c = -20; c < 20; c++) px(ctx, (c + r) & 1 ? '#3b3222' : '#5c5138', Math.floor(W / 2 + c * cw - off), Math.floor(y), Math.ceil(cw), Math.ceil(h));
+  }
+  const grd = ctx.createLinearGradient(0, 110, 0, 210);
+  grd.addColorStop(0, '#17120d'); grd.addColorStop(1, 'rgba(23,18,13,0)');
+  ctx.fillStyle = grd; ctx.fillRect(0, 110, W, 100);
+  // a bone moon with a bite out of it
+  ctx.fillStyle = C.boneD; ctx.beginPath(); ctx.arc(292, 16, 11, 0, 7); ctx.fill();
+  ctx.fillStyle = '#17120d'; ctx.beginPath(); ctx.arc(287, 13, 9, 0, 7); ctx.fill();
+  centered('PAWN DRIFT', 36, C.rust, 6);
+  centered('PAWN DRIFT', 34, C.boneL, 6);
+  centered('A PIECE WITHOUT A PLAYER', 72, C.boneD);
+  const bob = Math.round(Math.sin(now / 500) * 3);
+  ctx.drawImage(SPR.hero.PAWN, 139, 108 + bob, 42, 48);
+  ctx.drawImage(SPR.foe.drunk, 60, 140, 28, 32);
+  ctx.drawImage(SPR.foe.knight, 92, 128, 28, 32);
+  ctx.drawImage(SPR.foe.bishop, 204, 128, 28, 32);
+  ctx.drawImage(SPR.foe.croc, 234, 140, 28, 32);
+  if (Math.floor(now / 500) % 2) centered('PRESS ENTER OR CLICK', 196, C.boneL, 2);
+  centered('WASD MOVE  E BRIBE  G DICE  P PROMOTE', 220, C.boneD);
+}
+
+function drawEnd(now) {
+  px(ctx, 'rgba(13,11,9,.78)', 0, 0, W, H);
+  const won = mode === 'win';
+  centered(won ? 'OFF THE BOARD' : 'CAPTURED', 36, won ? C.gold : C.bloodL, 5);
+  ctx.drawImage(won ? SPR.hero[S.rank] : OBJ.grave, 144, 72, 32, 32);
+  centered(($('nick').value.trim() || 'nameless') + ', ' + S.rank, 116, C.boneL, 2);
+  centered(S.cause.slice(0, 78), 134, C.boneD);
+  centered('SECTOR ' + S.depth + '   KILLS ' + S.kills + '   BRIBED ' + S.recruited, 152, C.bone);
+  centered('COINS ' + S.coins + '   TURNS ' + S.turn, 162, C.bone);
+  centered('PRESS R TO DRIFT AGAIN', 196, C.boneL, 2);
+}
+
+let lastFrame = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (now - lastFrame < 32) return;          // ~30 fps, as the hardware intended
+  lastFrame = now;
+  if (mode === 'title') drawTitle(now);
+  else {
+    drawWorld(now);
+    drawOverlay(now);
+    if (mode === 'dice') drawDice(now);
+    if (mode === 'dead' || mode === 'win') drawEnd(now);
+    if (flash > .02) { ctx.fillStyle = `rgba(110,29,22,${flash * .5})`; ctx.fillRect(0, 0, W, H); flash *= .8; }
+    if (toast && now >= toast.until) { toast = null; $('hint').textContent = contextHint(); }
+  }
+  if (dither) applyDither();
+}
+
+/* ============================ input ============================ */
+const MOVES = {
+  ArrowUp:[0,-1], ArrowDown:[0,1], ArrowLeft:[-1,0], ArrowRight:[1,0],
+  KeyW:[0,-1], KeyS:[0,1], KeyA:[-1,0], KeyD:[1,0],
+  Numpad8:[0,-1], Numpad2:[0,1], Numpad4:[-1,0], Numpad6:[1,0],
+  Numpad7:[-1,-1], Numpad9:[1,-1], Numpad1:[-1,1], Numpad3:[1,1],
+  KeyU:[-1,-1], KeyI:[1,-1], KeyJ:[-1,1], KeyK:[1,1]
+};
+const ACTIONS = { bribe:doBribe, gamble:doGamble, promote:doPromote, portal:doPortal, drink:doDrink, wait:doWait, cycle:cycleAim };
+
+addEventListener('keydown', ev => {
+  if (window.PS1Support && window.PS1Support.isOpen()) return;
+  const tag = ev.target.tagName;
+  if (tag === 'INPUT') { if (ev.code === 'Enter' || ev.code === 'Escape') ev.target.blur(); return; }
+  if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  const code = ev.code;
+  if ((tag === 'A' || tag === 'BUTTON') && (code === 'Enter' || code === 'Space')) return;
+  const ours = MOVES[code] || ['Enter','NumpadEnter','Space','Escape','KeyE','KeyG','KeyP','KeyT','KeyF','KeyM','KeyR',
+                               'Digit1','Digit2','Digit3','Digit4'].includes(code);
+  if (!ours) return;
+  ev.preventDefault();
+  Audio8.init();
+  const enter = code === 'Enter' || code === 'NumpadEnter';
+  if (code === 'KeyM') { if (!ev.repeat) Audio8.toggle(); return; }
+  if (mode === 'title') { if (enter || code === 'Space') newRun(); return; }
+  if (mode === 'dead' || mode === 'win') { if ((code === 'KeyR' || enter) && performance.now() >= lockUntil) newRun(); return; }
+  if (mode === 'dice') {
+    if (ev.repeat) return;
+    if (code.startsWith('Digit')) placeBet(+code.slice(5) - 1);
+    else if (code === 'Escape' || code === 'KeyG') leaveDice();
+    return;
+  }
+  if (MOVES[code]) return tryStep(...MOVES[code]);
+  if (ev.repeat && code !== 'Space') return;
+  if (enter) {
+    if (aimIndex >= 0) {
+      const q = playerTargets()[aimIndex];
+      aimIndex = -1;
+      if (q) act(q);
+    } else doPortal();
+  } else if (code === 'Escape') { aimIndex = -1; }
+  else if (code === 'Space') doWait();
+  else if (code === 'KeyE') doBribe();
+  else if (code === 'KeyG') doGamble();
+  else if (code === 'KeyP') doPromote();
+  else if (code === 'KeyT') doDrink();
+  else if (code === 'KeyF') cycleAim();
+});
+
+function canvasPos(ev) {
+  const r = canvas.getBoundingClientRect();
+  return { x: (ev.clientX - r.left) * W / r.width, y: (ev.clientY - r.top) * H / r.height };
+}
+canvas.addEventListener('mousemove', ev => {
+  if (!S || mode !== 'play') { hover = null; return; }
+  const p = canvasPos(ev);
+  hover = { x: Math.floor((p.x + cam.x) / TS), y: Math.floor((p.y + cam.y) / TS) };
+});
+canvas.addEventListener('mouseleave', () => { hover = null; });
+canvas.addEventListener('click', ev => {
+  Audio8.init();
+  if (document.activeElement === $('nick')) $('nick').blur();
+  const p = canvasPos(ev);
+  if (mode === 'title') return newRun();
+  if (mode === 'dead' || mode === 'win') { if (performance.now() >= lockUntil) newRun(); return; }
+  if (mode === 'dice') {
+    if (p.y >= 168 && p.y < 181 && p.x >= 48 && p.x < 276) placeBet(Math.floor((p.x - 48) / 57));
+    else if (p.y >= 183 && p.y < 196) leaveDice();
+    return;
+  }
+  if (busy()) return;
+  const x = Math.floor((p.x + cam.x) / TS), y = Math.floor((p.y + cam.y) / TS);
+  if (playerAt(x, y)) return doWait();
+  const q = playerTargets().find(t => t.x === x && t.y === y);
+  aimIndex = -1;
+  if (q) return act(q);
+  if (cheb({ x, y }, S.player) === 1) return tryStep(x - S.player.x, y - S.player.y);
+  say('Your ' + S.rank.toLowerCase() + ' cannot reach that square.');
+});
+
+document.querySelectorAll('#wrap button').forEach(b => b.addEventListener('click', () => {
+  Audio8.init();
+  b.blur();                       // keep Enter and Space for the game
+  if (b.dataset.act) { if (S) ACTIONS[b.dataset.act](); }
+  else if (b.dataset.bet !== undefined) { b.dataset.bet === 'x' ? leaveDice() : placeBet(+b.dataset.bet); }
+}));
+$('btnMute').addEventListener('click', () => Audio8.toggle());
+$('btnScan').addEventListener('click', () => setScan($('scan').hidden));
+$('btnDither').addEventListener('click', () => setDither(!dither));
+$('btnNew').addEventListener('click', () => {
+  if (mode === 'title' || !S || S.over || confirm('Abandon this run without a grave?')) newRun();
+});
+$('btnQuit').addEventListener('click', () => {
+  if (S && !S.over && confirm('Lie down here and end the run?')) finish('lay down and did not get up', false);
+});
+$('lnkRefresh').addEventListener('click', ev => { ev.preventDefault(); loadWorld(); });
+$('nick').addEventListener('change', () => store('pd_nick', $('nick').value));
+
+function setScan(on) {
+  $('scan').hidden = !on; store('pd_scan', on ? '1' : '0');
+  $('btnScan').textContent = 'Scanlines: ' + (on ? 'ON' : 'OFF');
+}
+function setDither(on) {
+  dither = on; store('pd_dither', on ? '1' : '0');
+  $('btnDither').textContent = 'Dither: ' + (on ? 'ON' : 'OFF');
+}
+// Integer upscaling keeps every pixel the same size.
+function fit() {
+  const room = Math.min((innerWidth - 24) / W, (innerHeight - 110) / H);
+  const k = Math.max(1, Math.min(4, Math.floor(room)));
+  $('screen').style.width = W * k + 'px';
+  $('screen').style.height = H * k + 'px';
+}
+addEventListener('resize', fit);
+
+fit();
+$('nick').value = store('pd_nick') || '';
+setScan(store('pd_scan') !== '0');
+setDither(dither);
+$('btnMute').textContent = 'Sound: ' + (Audio8.muted ? 'OFF' : 'ON');
+loadWorld();
+requestAnimationFrame(frame);
+</script>
+<hr>
+<address>PAWN DRIFT &middot; <a href="../">DISC-09 Archive</a> &middot; <a href="#support" data-open-support>Support / Tip Jar</a> &middot; <a href="#">back to top</a></address>
+<script src="../assets/support-config.js"></script>
+<script src="../assets/monetization.js"></script>
+<script>
+if (window.PS1Support) {
+  window.PS1Support.init({ assetPrefix: '../assets/', gameName: 'PAWN DRIFT' });
+}
+</script>
+</body>
+</html>

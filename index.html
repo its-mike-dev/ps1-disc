@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DISC-09 // PS1 Web Archive</title>
+<meta name="description" content="Two free PS1-era 320x240 browser games: PAWN DRIFT (surreal chess roguelike) and WELL-09 (subterranean survival horror).">
+<link rel="icon" href="data:,">
+<style>
+  body {
+    background:#c0c0c0;
+    color:#000;
+    font-family:"Times New Roman", Times, serif;
+    margin:10px auto;
+    max-width:860px;
+    padding:0 10px 24px;
+    font-size:15px;
+    line-height:1.35;
+  }
+  a:link { color:#0000ee; }
+  a:visited { color:#551a8b; }
+  a:active { color:#ee0000; }
+  h1 { margin:0; font-size:28px; letter-spacing:1px; }
+  h2 { margin:14px 0 6px; font-size:19px; }
+  hr { border:0; border-top:2px groove #fff; margin:10px 0; }
+  table { border-collapse:separate; width:100%; background:#d4d0c8; margin-bottom:10px; }
+  td, th { padding:5px 7px; text-align:left; vertical-align:top; }
+  .mono { font-family:"Courier New", monospace; font-size:12px; }
+  .disc-grid { display:flex; flex-wrap:wrap; gap:12px; }
+  .disc-card {
+    flex:1 1 360px;
+    background:#d4d0c8;
+    border:3px ridge #eee;
+    padding:8px;
+    box-sizing:border-box;
+  }
+  .preview-frame {
+    position:relative;
+    width:100%;
+    aspect-ratio:4/3;
+    background:#000;
+    border:3px inset #888;
+    margin:6px 0;
+    overflow:hidden;
+  }
+  .preview-frame canvas {
+    display:block;
+    width:100%;
+    height:100%;
+    image-rendering:pixelated;
+    image-rendering:crisp-edges;
+  }
+  .scanlines {
+    position:absolute;
+    inset:0;
+    pointer-events:none;
+    background:repeating-linear-gradient(
+      to bottom,
+      rgba(0,0,0,0) 0,
+      rgba(0,0,0,0) 2px,
+      rgba(0,0,0,.28) 2px,
+      rgba(0,0,0,.28) 3px
+    );
+  }
+  .play-bar {
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    justify-content:space-between;
+    gap:6px;
+    margin-top:6px;
+  }
+  .play-link {
+    display:inline-block;
+    background:#c0c0c0;
+    border:2px outset #fff;
+    padding:4px 12px;
+    font-weight:bold;
+    text-decoration:underline;
+  }
+  .play-link:active { border-style:inset; }
+  .memcard {
+    background:#fff;
+    border:2px inset #aaa;
+    padding:5px 7px;
+    font-family:"Courier New", monospace;
+    font-size:12px;
+    margin-top:6px;
+  }
+  small { color:#333; }
+</style>
+</head>
+<body>
+
+<table border="1">
+  <tr>
+    <td>
+      <h1>DISC-09 <small data-patron-badge style="font-size:14px; color:#5a4200; display:none"></small></h1>
+      <i>Playable 320&times;240 PS1 Browser Archive &middot; No installs, no accounts, no ads</i>
+    </td>
+    <td style="width:210px" class="mono">
+      FORMAT: 320&times;240 / 30fps<br>
+      AUDIO: WebAudio Synth<br>
+      SAVE: Local Memory Card<br>
+      <a href="#support">Jump to Tip Jar &darr;</a>
+    </td>
+  </tr>
+</table>
+
+<small>
+  Index:
+  <a href="./pawn-drift/">01. PAWN DRIFT</a> |
+  <a href="./well-09/">02. WELL-09</a> |
+  <a href="#memory">Memory Card</a> |
+  <a href="#support">Support / Donate</a> |
+  <a href="https://github.com/its-mike-dev/ps1-disc" target="_blank" rel="noopener noreferrer">Source on GitHub</a>
+</small>
+
+<hr>
+
+<div class="disc-grid">
+  <div class="disc-card">
+    <div style="display:flex; justify-content:space-between; align-items:baseline;">
+      <b>TRACK 01 &mdash; PAWN DRIFT</b>
+      <span class="mono">ROGUELIKE / CHESS</span>
+    </div>
+    <div class="preview-frame">
+      <a href="./pawn-drift/" title="Launch PAWN DRIFT">
+        <canvas id="pvPawn" width="160" height="120" aria-label="PAWN DRIFT animated preview"></canvas>
+      </a>
+      <div class="scanlines"></div>
+    </div>
+    <p style="margin:4px 0;">
+      A pawn is lost on a board with no edges. Cross 7 decaying sectors, bribe wounded enemies into your squad,
+      roll crooked dice in muddy taverns, and earn promotion at blood altars.
+    </p>
+    <div class="memcard" id="memPawn">MEMORY CARD: checking...</div>
+    <div class="play-bar">
+      <a class="play-link" href="./pawn-drift/">PLAY PAWN DRIFT &rarr;</a>
+      <span class="mono">WASD / Mouse / [E] Bribe / [G] Dice</span>
+    </div>
+  </div>
+
+  <div class="disc-card">
+    <div style="display:flex; justify-content:space-between; align-items:baseline;">
+      <b>TRACK 02 &mdash; WELL-09</b>
+      <span class="mono">SURVIVAL HORROR</span>
+    </div>
+    <div class="preview-frame">
+      <a href="./well-09/" title="Launch WELL-09">
+        <canvas id="pvWell" width="160" height="120" aria-label="WELL-09 animated preview"></canvas>
+      </a>
+      <div class="scanlines"></div>
+    </div>
+    <p style="margin:4px 0;">
+      The village well went dry in August. Something down there did not. Crank a loud dynamo flashlight,
+      dig through clay tunnels with a spoon, hide in rusted lockers, and outrun the blind things at 90m.
+    </p>
+    <div class="memcard" id="memWell">MEMORY CARD: checking...</div>
+    <div class="play-bar">
+      <a class="play-link" href="./well-09/">PLAY WELL-09 &rarr;</a>
+      <span class="mono">WASD / Mouse / [Space] Crank / [F] Light</span>
+    </div>
+  </div>
+</div>
+
+<hr>
+
+<h2 id="memory">Memory Card (Slot A)</h2>
+<table border="1">
+  <tr>
+    <th>Slot</th>
+    <th>Status</th>
+    <th>Action</th>
+  </tr>
+  <tr>
+    <td class="mono">SLOT-A // BROWSER</td>
+    <td id="memSummary" class="mono">Reading localStorage...</td>
+    <td>
+      <a href="#memory" id="lnkRefreshMem">refresh</a> &middot;
+      <a href="#support" data-open-support>insert coin / patron seal</a>
+    </td>
+  </tr>
+</table>
+
+<h2 id="support">Insert Coin &mdash; Support DISC-09</h2>
+<div id="inlineSupport"></div>
+
+<hr>
+<address>
+  DISC-09 Archive by <a href="https://github.com/its-mike-dev" target="_blank" rel="noopener noreferrer">its-mike-dev</a>
+  &middot; Best played with sound on &middot;
+  <a href="#">back to top</a>
+</address>
+
+<script src="./assets/support-config.js"></script>
+<script src="./assets/monetization.js"></script>
+<script>
+"use strict";
+
+/* ---------------- Memory Card summary ---------------- */
+function readJson(key) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+}
+
+function refreshMemoryCard() {
+  const pd = readJson("pd_world_v1");
+  const pdBest = pd && pd.leaderboard && pd.leaderboard[0];
+  const pdRuns = pd && pd.tombstones ? pd.tombstones.length : 0;
+  document.getElementById("memPawn").textContent = pdBest
+    ? "TOP SCORE: " + pdBest.score + " (" + pdBest.nick + ", Sec " + pdBest.depth + ") | GRAVES: " + pdRuns
+    : "NO RUNS YET — PRESS PLAY TO CARVE YOUR FIRST GRAVE";
+
+  const wellDescents = readJson("well09_descents_v1");
+  const wellCarvings = readJson("well09_carvings_v1");
+  if (Array.isArray(wellDescents) && wellDescents.length) {
+    const escaped = wellDescents.filter(d => d.fate === "escaped").length;
+    const deepest = wellDescents.reduce((m, d) => Math.max(m, d.depth || 0), 0);
+    const carvingsCount = Array.isArray(wellCarvings) ? wellCarvings.length : 0;
+    document.getElementById("memWell").textContent =
+      "DEEPEST: " + deepest + "m | ESCAPED: " + escaped + " | WALL CARVINGS: " + carvingsCount;
+  } else {
+    document.getElementById("memWell").textContent = "NO DESCENTS YET — THE ROPE HANGS AT 0m";
+  }
+
+  const patron = window.PS1Support && window.PS1Support.isPatron();
+  document.getElementById("memSummary").textContent =
+    (patron ? "PATRON DISC ACTIVE | " : "STANDARD DISC | ") +
+    "PAWN DRIFT graves: " + pdRuns + " | WELL-09 logs: " + (Array.isArray(wellDescents) ? wellDescents.length : 0);
+}
+
+/* ---------------- PS1 Bayer 4x4 dithering ---------------- */
+const BAYER4 = [
+  0, 8, 2, 10,
+  12, 4, 14, 6,
+  3, 11, 1, 9,
+  15, 7, 13, 5
+];
+function ps1Dither(ctx, w, h) {
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      const t = (BAYER4[(y & 3) * 4 + (x & 3)] - 7.5) * 1.4;
+      d[i]     = Math.max(0, Math.min(255, ((d[i]     + t) >> 3) << 3));
+      d[i + 1] = Math.max(0, Math.min(255, ((d[i + 1] + t) >> 3) << 3));
+      d[i + 2] = Math.max(0, Math.min(255, ((d[i + 2] + t) >> 3) << 3));
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+/* ---------------- Preview 1: PAWN DRIFT ---------------- */
+const pvPawn = document.getElementById("pvPawn").getContext("2d", { willReadFrequently: true });
+function drawPawnPreview(t) {
+  const w = 160, h = 120, s = 16;
+  const ox = Math.floor(Math.sin(t * 0.0005) * 12);
+  const oy = Math.floor(Math.cos(t * 0.0004) * 8);
+  for (let y = -1; y < 9; y++) {
+    for (let x = -1; x < 12; x++) {
+      const check = (x + y) & 1;
+      const cursed = ((x * 7 + y * 13) & 15) === 3;
+      pvPawn.fillStyle = cursed ? "#4a3a45" : (check ? "#6b6b35" : "#44461f");
+      pvPawn.fillRect(x * s + ox, y * s + oy, s, s);
+      if (((x * 11 + y * 5) & 7) === 0) {
+        pvPawn.fillStyle = "#55514a";
+        pvPawn.fillRect(x * s + ox + 2, y * s + oy + 2, 4, 3);
+      }
+    }
+  }
+  // Tavern glow
+  const flick = 0.25 + 0.1 * Math.sin(t * 0.014);
+  pvPawn.fillStyle = "rgba(176,141,60," + flick.toFixed(2) + ")";
+  pvPawn.fillRect(18 + ox, 20 + oy, 38, 34);
+  pvPawn.fillStyle = "#43301c";
+  pvPawn.fillRect(28 + ox, 28 + oy, 18, 16);
+  pvPawn.fillStyle = "#b08d3c";
+  pvPawn.fillRect(34 + ox, 34 + oy, 6, 6);
+
+  // Pawn (bone white)
+  const px = 74 + Math.round(Math.sin(t * 0.0018) * 18);
+  const py = 58 + Math.round(Math.cos(t * 0.0012) * 10);
+  pvPawn.fillStyle = "#16120e";
+  pvPawn.fillRect(px - 5, py + 7, 10, 3);
+  pvPawn.fillStyle = "#d8cdb0";
+  pvPawn.fillRect(px - 3, py - 5, 6, 5);
+  pvPawn.fillRect(px - 2, py, 4, 4);
+  pvPawn.fillRect(px - 4, py + 4, 8, 4);
+
+  // Enemy rook (rust / blood)
+  const ex = 114 - Math.round(Math.sin(t * 0.0013) * 14);
+  const ey = 74;
+  pvPawn.fillStyle = "#6e1d16";
+  pvPawn.fillRect(ex - 5, ey - 6, 10, 12);
+  pvPawn.fillStyle = "#93332a";
+  pvPawn.fillRect(ex - 5, ey - 8, 2, 3);
+  pvPawn.fillRect(ex - 1, ey - 8, 2, 3);
+  pvPawn.fillRect(ex + 3, ey - 8, 2, 3);
+
+  // Vignette + HUD bar
+  pvPawn.fillStyle = "rgba(13,11,9,0.72)";
+  pvPawn.fillRect(0, 0, w, 13);
+  pvPawn.fillStyle = "#d8cdb0";
+  pvPawn.font = "8px monospace";
+  pvPawn.fillText("SEC 3/7  PAWN  HP 18/18", 5, 9);
+
+  ps1Dither(pvPawn, w, h);
+}
+
+/* ---------------- Preview 2: WELL-09 ---------------- */
+const pvWell = document.getElementById("pvWell").getContext("2d", { willReadFrequently: true });
+function drawWellPreview(t) {
+  const w = 160, h = 120;
+  pvWell.fillStyle = "#080807";
+  pvWell.fillRect(0, 0, w, h);
+
+  // Stone wall tiles & wet floor
+  for (let y = 0; y < 8; y++) {
+    for (let x = 0; x < 10; x++) {
+      const wall = (y === 0 || y === 7 || x === 0 || x === 9 || (x === 3 && y === 3));
+      pvWell.fillStyle = wall ? "#2b2824" : ((x + y) & 1 ? "#1b1c19" : "#161714");
+      pvWell.fillRect(x * 16, y * 16, 15, 15);
+    }
+  }
+
+  // Sweeping dynamo flashlight cone
+  const sweep = -0.35 + Math.sin(t * 0.0011) * 0.65;
+  const flick = (Math.sin(t * 0.023) > -0.78) ? 1 : 0.45;
+  pvWell.save();
+  pvWell.beginPath();
+  pvWell.moveTo(28, 60);
+  pvWell.arc(28, 60, 128, sweep - 0.36, sweep + 0.36);
+  pvWell.closePath();
+  const grad = pvWell.createRadialGradient(28, 60, 4, 28, 60, 128);
+  grad.addColorStop(0, "rgba(218,195,132," + (0.55 * flick).toFixed(2) + ")");
+  grad.addColorStop(0.55, "rgba(130,110,68," + (0.28 * flick).toFixed(2) + ")");
+  grad.addColorStop(1, "rgba(0,0,0,0)");
+  pvWell.fillStyle = grad;
+  pvWell.fill();
+  pvWell.restore();
+
+  // Blind stalker emerging in the beam
+  const sx = 114 + Math.round(Math.sin(t * 0.0016) * 10);
+  const sy = 56 + Math.round(Math.cos(t * 0.0021) * 14);
+  if (Math.abs(Math.atan2(sy - 60, sx - 28) - sweep) < 0.42) {
+    pvWell.fillStyle = "#b7aa92";
+    pvWell.fillRect(sx - 4, sy - 9, 8, 7);
+    pvWell.fillRect(sx - 6, sy - 2, 12, 11);
+    pvWell.fillStyle = "#1a1412";
+    pvWell.fillRect(sx - 2, sy - 6, 4, 2);
+  }
+
+  // Player dot + water ripple
+  pvWell.fillStyle = "#d5ccb4";
+  pvWell.fillRect(25, 57, 6, 6);
+  const rip = (t * 0.02) % 16;
+  pvWell.strokeStyle = "rgba(135,148,142,0.45)";
+  pvWell.strokeRect(86 - rip / 2, 82 - rip / 2, rip, rip);
+
+  // Heavy darkness mask around edges
+  const vig = pvWell.createRadialGradient(72, 60, 26, 80, 60, 96);
+  vig.addColorStop(0, "rgba(0,0,0,0)");
+  vig.addColorStop(1, "rgba(0,0,0,0.88)");
+  pvWell.fillStyle = vig;
+  pvWell.fillRect(0, 0, w, h);
+
+  pvWell.fillStyle = "#a8843c";
+  pvWell.font = "8px monospace";
+  pvWell.fillText("DEPTH 35m  DYNAMO " + Math.round(52 + 24 * Math.sin(t * 0.0007)) + "%", 5, 10);
+
+  ps1Dither(pvWell, w, h);
+}
+
+let lastTick = 0;
+function animate(now) {
+  requestAnimationFrame(animate);
+  if (now - lastTick < 90) return; // crunchy ~11fps preview to stay light
+  lastTick = now;
+  drawPawnPreview(now);
+  drawWellPreview(now);
+}
+
+/* ---------------- Boot ---------------- */
+if (window.PS1Support) {
+  window.PS1Support.init({ assetPrefix: "./assets/", gameName: "DISC-09" });
+  window.PS1Support.renderInlineCard(document.getElementById("inlineSupport"));
+}
+document.getElementById("lnkRefreshMem").addEventListener("click", function (ev) {
+  ev.preventDefault();
+  refreshMemoryCard();
+});
+refreshMemoryCard();
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>

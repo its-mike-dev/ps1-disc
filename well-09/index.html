@@ -1,0 +1,1335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WELL-09</title>
+<link rel="icon" href="data:,">
+<style>
+  body { background:#c0c0c0; color:#000; font-family:"Times New Roman", Times, serif; margin:8px; }
+  a:link { color:#0000ee; } a:visited { color:#551a8b; } a:active { color:#ee0000; }
+  h1 { margin:0; font-size:26px; } h3 { margin:6px 0 4px; font-size:16px; }
+  hr { margin:6px 0; }
+  #wrap { display:flex; flex-wrap:wrap; gap:10px; align-items:flex-start; justify-content:center; }
+  .side { width:230px; font-size:14px; }
+  #screen { position:relative; width:min(960px, calc(100vw - 520px), calc((100vh - 150px) * 4 / 3));
+            min-width:640px; aspect-ratio:4/3; background:#000; border:3px inset #888; }
+  @media (max-width:1180px) { #screen { min-width:0; width:min(640px, 96vw); } }
+  #game { width:100%; height:100%; display:block; image-rendering:pixelated; cursor:crosshair; }
+  #scan { position:absolute; inset:0; pointer-events:none;
+          background:repeating-linear-gradient(to bottom, rgba(0,0,0,0) 0, rgba(0,0,0,0) 2px, rgba(0,0,0,.28) 2px, rgba(0,0,0,.28) 3px); }
+  table.hud { width:100%; border-collapse:collapse; background:#d4d0c8; }
+  table.hud td { border:1px solid #808080; padding:2px 4px; }
+  .bar { width:120px; height:10px; background:#222; border:1px inset #999; }
+  .bar div { height:100%; width:0; }
+  #hpBar { background:#6e2a20; } #batBar { background:#a8843c; } #noiseBar { background:#7b7466; } #stamBar { background:#566048; }
+  #logs { height:260px; overflow-y:auto; background:#fff; border:2px inset #aaa; padding:4px; font-size:13px; }
+  #logs p { margin:0 0 4px; word-wrap:break-word; }
+  input[type=text] { width:96%; font-family:"Courier New", monospace; }
+  kbd { font-family:"Courier New", monospace; font-weight:bold; }
+  ul { padding-left:18px; margin:4px 0; }
+</style>
+</head>
+<body>
+<center>
+  <h1>WELL-09 <small data-patron-badge style="font-size:13px; color:#5a4200; display:none"></small></h1>
+  <i>The village well went dry in August. Something down there did not.</i><br>
+  <small><a href="../">&larr; DISC-09 Hub</a> | <a href="#howto">How to survive</a> | <a href="#support" data-open-support><b>Support / Tip Jar</b></a></small>
+</center>
+<hr>
+<div id="wrap">
+  <div class="side">
+    <table class="hud">
+      <tr><td>Depth</td><td><b id="depth">0 m</b> <span id="levelName"></span></td></tr>
+      <tr><td>HP</td><td><div class="bar"><div id="hpBar"></div></div></td></tr>
+      <tr><td>Dynamo</td><td><div class="bar"><div id="batBar"></div></div><span id="batText"></span></td></tr>
+      <tr><td>Noise</td><td><div class="bar"><div id="noiseBar"></div></div><span id="noiseText"></span></td></tr>
+      <tr><td>Breath</td><td><div class="bar"><div id="stamBar"></div></div></td></tr>
+    </table>
+    <h3>Pockets</h3>
+    <ul id="inv"><li>nothing</li></ul>
+    <p>
+      <button type="button" id="crankBtn">Crank Dynamo [Space]</button><br>
+      <button type="button" id="lightBtn">Light [F]</button>
+      <button type="button" id="matchBtn">Match [Q]</button>
+    </p>
+    <p>
+      <a href="#" id="muteLink">Sound: ON</a> [M]<br>
+      <a href="#" id="scanLink">Scanlines: ON</a> [V]<br>
+      <a href="#howto">How to survive</a>
+    </p>
+  </div>
+
+  <div id="screen">
+    <canvas id="game" width="320" height="240" aria-label="WELL-09 game screen"></canvas>
+    <div id="scan"></div>
+  </div>
+
+  <div class="side">
+    <h3>Scratch a carving</h3>
+    <form id="carveForm" autocomplete="off">
+      Your name:<br><input type="text" id="author" maxlength="16" placeholder="anonymous"><br>
+      Words (stand by a wall, press <kbd>G</kbd>):<br>
+      <input type="text" id="carveText" maxlength="60" placeholder="it hears the crank"><br>
+      <input type="submit" value="Scratch into wall">
+      <div id="carveStatus"></div>
+    </form>
+    <h3>Explorer logs</h3>
+    <div id="logs">Listening down the shaft...</div>
+  </div>
+</div>
+<hr>
+<h3 id="howto">How to survive</h3>
+<ul>
+  <li><kbd>W A S D</kbd> / arrows move. Mouse aims the beam. <kbd>Shift</kbd> run (loud). <kbd>C</kbd> creep (quiet).</li>
+  <li>Hold <kbd>E</kbd> (or the mouse button) to dig clay or pry iron. Press <kbd>E</kbd> to take, read, hide, descend.</li>
+  <li>Hold <kbd>Space</kbd> to crank the dynamo. <b>The crank is loud.</b></li>
+  <li><kbd>F</kbd> puts the light out. <kbd>Q</kbd> strikes a match: warm, brief, silent. <kbd>G</kbd> scratches a carving. <kbd>Esc</kbd> pauses.</li>
+  <li>The things below are blind. They hear you, and they feel the beam if it rests on them. If one is close: <b>light out, do not move</b>. Or get into a locker before it knows where you are.</li>
+</ul>
+<hr>
+<address>WELL-09 &middot; <a href="../">DISC-09 Archive</a> &middot; <a href="#support" data-open-support>Support / Tip Jar</a> &middot; best viewed with the lights off &middot; <a href="#">back to top</a></address>
+
+<script>
+"use strict";
+// ---------------------------------------------------------------- constants
+const W = 320, H = 240, T = 16, MW = 40, MH = 30;
+const ROCK = 0, FLOOR = 1, CLAY = 2, GRATE = 3, WATER = 4, LOCKER = 5, PILLAR = 6,
+      HOLE = 7, SEALGATE = 8, ROPE = 9, SOURCE = 10;
+const PI2 = Math.PI * 2;
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d', { willReadFrequently: true });
+ctx.imageSmoothingEnabled = false;
+const $ = id => document.getElementById(id);
+
+function rng(seed) {
+  return () => {
+    seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const dist = (a, b, c, d) => Math.hypot(a - c, b - d);
+
+// ---------------------------------------------------------------- level data
+// Each level is a 3x3 grid of rooms (cells 0..8). Corridors join neighbouring cells,
+// so a clay or iron link is a true choke point.
+const CX = [6, 19, 33], CY = [5, 15, 24];
+const BX = [[1, 11], [14, 25], [28, 38]], BY = [[1, 8], [11, 18], [21, 28]];
+
+const LEVELS = [
+  { depth: 0, name: 'The Shaft', seed: 901, start: 1,
+    links: '1-0 1-2 1-4c 4-3 4-5 4-7 3-6 5-8',
+    items: [['spoon', 0, -2, 1], ['matches', 2, 2, 1], ['note', 2, -2, 0, 0], ['note', 6, 1, 1, 1]],
+    exit: [HOLE, 7], water: [], lockers: [3], stalkers: [8],
+    intro: 'The rope ends here. Find something to dig with.' },
+  { depth: 15, name: 'The Cistern', seed: 1507, start: 1,
+    links: '1-4 1-0c 0-3c 4-3 4-5 1-2 2-5 5-8 4-7g 7-6',
+    items: [['crowbar', 0, 0, 1], ['matches', 8, -1, 1], ['note', 8, 2, 0, 2], ['rag', 3, -2, 1], ['note', 2, 1, -1, 3]],
+    exit: [HOLE, 6], water: [3, 4, 5], lockers: [2, 8], stalkers: [3, 8],
+    intro: 'Water to the ankles. Every step carries. Iron bars block the way on.' },
+  { depth: 35, name: 'Clay Tunnels', seed: 3511, start: 0,
+    links: '0-1 1-2c 0-3 3-4c 4-1 4-5 3-6c 6-7 7-8c 2-5c 5-8 4-7c',
+    items: [['seal', 2, 1, 0], ['matches', 6, -1, 1], ['rag', 4, 2, -1], ['note', 3, 2, 1, 4]],
+    exit: [HOLE, 8], needSeal: 1, water: [], lockers: [4, 7], stalkers: [5, 6, 2],
+    intro: 'The next shaft is capped by a stone with a hollow in it. Something round fits there.' },
+  { depth: 60, name: 'The Forgotten Cell', seed: 6013, start: 2,
+    links: '2-1 1-0 0-3g 1-4 4-3 4-5 2-5 5-8c 3-6 4-7 7-6 7-8g',
+    items: [['seal', 0, -1, 1], ['seal', 8, 1, 1], ['oil', 6, -2, 1], ['matches', 3, 2, 1], ['rag', 5, -2, 1], ['note', 4, -1, 1, 5]],
+    exit: [SEALGATE, 7], water: [], lockers: [1, 3, 4, 5, 7], stalkers: [3, 8, 6],
+    intro: 'A gate with three round hollows. Its hinges have rusted solid.' },
+  { depth: 90, name: 'The Bottom', seed: 9019, start: 1,
+    links: '1-0 1-2 0-3 2-5 3-4 5-4 3-6 5-8 6-7 8-7 1-4c',
+    items: [['matches', 0, 1, 1], ['rag', 2, -1, 1], ['matches', 8, 1, 1], ['note', 4, -2, 1, 6]],
+    exit: [SOURCE, 7], water: [4, 7], lockers: [0, 2, 3, 5, 6, 8], stalkers: [3, 5, 6, 8],
+    intro: 'The old spring is south of here. The bucket rope hangs behind you. Remember the way back.' }
+];
+
+const NOTES = [
+  ['Torn page, pencil', 'Third week with no water. Grandfather says the well has gone dry before, and the old people knew what to do. He will not say what. He locks his door at night now.'],
+  ['Scrap of sacking', 'DIG WHERE THE WALL IS SOFT. THEY CANNOT. NOT QUICKLY.'],
+  ['Parish ledger, 1911', 'Dry summer. By vote of the households, the mute boy of the widow Sanna was lowered with bread for three days. Water returned on the second. Rope not drawn up.'],
+  ['Letter, never sent', 'They do not see. Fifty years in the black, what would they see with? But drop one grain of salt and every head turns. Do not turn the crank near them.'],
+  ['The mason\'s note', 'I cut three seals to shut the spring so the village would stop paying it. The elders broke my hand and threw the seals down after me.'],
+  ['Scratched slate', 'We were not all dead when they stopped coming. We learned the dripping. We learned to tell a footstep from a drop. When the light comes we feel it on our skin and it hurts.'],
+  ['Wet paper, your grandfather\'s hand', 'I held the rope in 1962. Her name was Ilka. Break the stone over the spring. Let the water come up and take all of them home. Then climb, child. Do not look for her.']
+];
+
+function buildLevel(index) {
+  const def = LEVELS[index], r = rng(def.seed);
+  const g = new Uint8Array(MW * MH);
+  const set = (x, y, v) => { g[y * MW + x] = v; };
+  const rooms = [];
+  const randInt = (a, b) => a + Math.floor(r() * (b - a + 1));
+  for (let c = 0; c < 9; c++) {
+    const col = c % 3, row = (c / 3) | 0, cx = CX[col], cy = CY[row];
+    const room = { x0: randInt(BX[col][0], cx - 3), x1: randInt(cx + 3, BX[col][1]),
+                   y0: randInt(BY[row][0], cy - 2), y1: randInt(cy + 2, BY[row][1]), cx, cy };
+    rooms.push(room);
+    const floor = def.water.includes(c) ? WATER : FLOOR;
+    for (let y = room.y0; y <= room.y1; y++)
+      for (let x = room.x0; x <= room.x1; x++) set(x, y, floor);
+    // lone pillars: cover to break line of sight, never able to close a passage
+    for (const [dx, dy] of [[-3, -2], [3, -2], [-3, 2], [3, 2]]) {
+      const px = cx + dx, py = cy + dy;
+      if (r() < 0.55 && px > room.x0 && px < room.x1 && py > room.y0 && py < room.y1) set(px, py, PILLAR);
+    }
+  }
+  for (const link of def.links.split(' ')) {
+    const a = +link[0], b = +link[2], kind = link[3];
+    const lo = rooms[Math.min(a, b)], hi = rooms[Math.max(a, b)];
+    const horizontal = lo.cy === hi.cy;
+    const from = horizontal ? lo.x1 + 1 : lo.y1 + 1;
+    const to = horizontal ? hi.x0 - 1 : hi.y0 - 1;
+    for (let i = from; i <= to; i++) {
+      let v = FLOOR;
+      if (kind === 'c') v = CLAY;
+      if (kind === 'g' && i === from) v = GRATE;
+      horizontal ? set(i, lo.cy, v) : set(lo.cx, i, v);
+    }
+  }
+  // soft pockets in the rock, for atmosphere and small shortcuts around corners
+  for (let y = 1; y < MH - 1; y++)
+    for (let x = 1; x < MW - 1; x++) {
+      if (g[y * MW + x] !== ROCK || r() > (index === 2 ? 0.22 : 0.07)) continue;
+      const inCorridorGap = (x === 12 || x === 13 || x === 26 || x === 27 || y === 9 || y === 10 || y === 19 || y === 20);
+      if (!inCorridorGap) set(x, y, CLAY);
+    }
+  for (const c of def.lockers) set(rooms[c].cx + (r() < 0.5 ? -2 : 2), rooms[c].y0, LOCKER);
+
+  const at = (c, dx = 0, dy = 0) => ({ x: (rooms[c].cx + dx) * T + 8, y: (rooms[c].cy + dy) * T + 8 });
+  const items = def.items.map(([type, c, dx, dy, note]) => {
+    const p = at(c, dx, dy);
+    set(rooms[c].cx + dx, rooms[c].cy + dy, def.water.includes(c) ? WATER : FLOOR);
+    return { type, x: p.x, y: p.y, note };
+  });
+  const [exitType, exitCell] = def.exit;
+  set(rooms[exitCell].cx, rooms[exitCell].cy + 1, exitType);
+  const start = at(def.start);
+  set(rooms[def.start].cx, rooms[def.start].cy - 1, ROPE);
+  const stalkers = def.stalkers.map(c => makeStalker(at(c, 1, 0)));
+  return { index, def, g, rooms, items, stalkers, start, carvings: [] };
+}
+
+function makeStalker(p) {
+  return { x: p.x, y: p.y, state: 'patrol', tx: p.x, ty: p.y, path: [], repath: 0, wait: 1,
+           heat: 0, stun: 0, hunt: 0, anim: 0, groan: 2 + Math.random() * 6, face: 1 };
+}
+
+// ---------------------------------------------------------------- game state
+const S = {
+  mode: 'title', level: null, snapshot: null,
+  p: { x: 0, y: 0, a: Math.PI / 2, hp: 100, bat: 100, stam: 100, on: true, hidden: false, moving: false, inv: 0, walk: 0 },
+  inv: { spoon: false, crowbar: false, matches: 2, seals: 0, oil: false, rag: 0 },
+  noise: 0, flare: 0, flareX: 0, flareY: 0, msg: '', msgT: 0, note: null, work: 0, workTile: -1,
+  escape: -1, shake: 0, time: 0, deepest: 0, heart: 0, drip: 1, event: 18, prompt: ''
+};
+
+function say(text, secs = 4) { S.msg = text; S.msgT = secs; }
+
+function enterLevel(index) {
+  S.level = buildLevel(index);
+  const p = S.p;
+  p.x = S.level.start.x; p.y = S.level.start.y; p.hidden = false; p.inv = 2;
+  S.noise = 0; S.flare = 0; S.work = 0; S.workTile = -1; S.escape = -1;
+  S.deepest = Math.max(S.deepest, S.level.def.depth);
+  S.snapshot = { index, hp: Math.max(p.hp, 60), bat: Math.max(p.bat, 60), inv: Object.assign({}, S.inv) };
+  say(S.level.def.intro, 6);
+  loadCarvings();
+  updateInventory();
+}
+
+function newGame() {
+  Object.assign(S.p, { hp: 100, bat: 100, stam: 100, on: true, a: Math.PI / 2 });
+  Object.assign(S.inv, { spoon: false, crowbar: false, matches: 2, seals: 0, oil: false, rag: 0 });
+  S.deepest = 0; S.note = null; S.mode = 'play';
+  enterLevel(0);
+}
+
+function retryLevel() {
+  const c = S.snapshot;
+  Object.assign(S.inv, c.inv);
+  Object.assign(S.p, { hp: c.hp, bat: c.bat, stam: 100, on: true });
+  S.note = null; S.mode = 'play';
+  enterLevel(c.index);
+}
+
+const tileAt = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH) ? ROCK : S.level.g[y * MW + x];
+const walkable = t => t === FLOOR || t === WATER || t === HOLE || t === ROPE || t === SOURCE;
+const opaque = t => t === ROCK || t === CLAY || t === LOCKER || t === PILLAR || t === SEALGATE;
+
+function blocked(x, y, rad) {
+  for (const [ox, oy] of [[-rad, -rad], [rad, -rad], [-rad, rad], [rad, rad]])
+    if (!walkable(tileAt(Math.floor((x + ox) / T), Math.floor((y + oy) / T)))) return true;
+  return false;
+}
+function move(o, dx, dy, rad) {
+  if (!blocked(o.x + dx, o.y, rad)) o.x += dx;
+  if (!blocked(o.x, o.y + dy, rad)) o.y += dy;
+}
+function lineClear(ax, ay, bx, by) {
+  const steps = Math.ceil(dist(ax, ay, bx, by) / 4);
+  for (let i = 1; i < steps; i++) {
+    const x = ax + (bx - ax) * i / steps, y = ay + (by - ay) * i / steps;
+    if (opaque(tileAt(Math.floor(x / T), Math.floor(y / T)))) return false;
+  }
+  return true;
+}
+
+function findPath(sx, sy, tx, ty) {
+  const start = Math.floor(sy / T) * MW + Math.floor(sx / T);
+  const goal = Math.floor(ty / T) * MW + Math.floor(tx / T);
+  if (start === goal) return [];
+  const prev = new Int16Array(MW * MH).fill(-1);
+  const queue = [start]; prev[start] = start;
+  for (let h = 0; h < queue.length; h++) {
+    const c = queue[h];
+    if (c === goal) break;
+    for (const n of [c - 1, c + 1, c - MW, c + MW]) {
+      if (n < 0 || n >= MW * MH || prev[n] !== -1 || !walkable(S.level.g[n])) continue;
+      prev[n] = c; queue.push(n);
+    }
+  }
+  if (prev[goal] === -1) return null;
+  const path = [];
+  for (let c = goal; c !== start; c = prev[c]) path.push({ x: (c % MW) * T + 8, y: ((c / MW) | 0) * T + 8 });
+  return path.reverse();
+}
+
+function randomFloor() {
+  for (let i = 0; i < 60; i++) {
+    const room = S.level.rooms[(Math.random() * 9) | 0];
+    const x = room.x0 + ((Math.random() * (room.x1 - room.x0 + 1)) | 0);
+    const y = room.y0 + ((Math.random() * (room.y1 - room.y0 + 1)) | 0);
+    if (walkable(tileAt(x, y))) return { x: x * T + 8, y: y * T + 8 };
+  }
+  return S.level.start;
+}
+
+// ---------------------------------------------------------------- audio (lo-fi WebAudio)
+const Sfx = {
+  ctx: null, out: null, noiseBuf: null, echo: null, muted: false,
+  init() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    const a = this.ctx = new AC();
+    this.out = a.createGain(); this.out.gain.value = this.muted ? 0 : 0.7;
+    const lp = a.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200;
+    this.out.connect(lp); lp.connect(a.destination);
+    this.echo = a.createDelay(1); this.echo.delayTime.value = 0.27;
+    const fb = a.createGain(); fb.gain.value = 0.38;
+    this.echo.connect(fb); fb.connect(this.echo); this.echo.connect(this.out);
+    const len = a.sampleRate;
+    this.noiseBuf = a.createBuffer(1, len, a.sampleRate);
+    const d = this.noiseBuf.getChannelData(0);
+    let held = 0;
+    for (let i = 0; i < len; i++) { if (i % 3 === 0) held = Math.random() * 2 - 1; d[i] = held; }
+    const bed = a.createBufferSource(); bed.buffer = this.noiseBuf; bed.loop = true;
+    const f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 130;
+    const g = a.createGain(); g.gain.value = 0.22;
+    bed.connect(f); f.connect(g); g.connect(this.out); bed.start();
+  },
+  route(node, pan, wet) {
+    let end = node;
+    if (this.ctx.createStereoPanner) {
+      const p = this.ctx.createStereoPanner(); p.pan.value = clamp(pan, -1, 1); node.connect(p); end = p;
+    }
+    end.connect(this.out);
+    if (wet) end.connect(this.echo);
+  },
+  env(vol, attack, dur) {
+    const g = this.ctx.createGain(), t = this.ctx.currentTime;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    return g;
+  },
+  tone(type, f0, f1, dur, vol, pan = 0, wet = false, attack = 0.005) {
+    if (!this.ctx || this.muted) return;
+    const o = this.ctx.createOscillator(), g = this.env(vol, attack, dur), t = this.ctx.currentTime;
+    o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+    o.connect(g); this.route(g, pan, wet); o.start(t); o.stop(t + dur + 0.02);
+  },
+  hiss(freq, q, dur, vol, pan = 0, wet = false, attack = 0.005) {
+    if (!this.ctx || this.muted) return;
+    const s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.env(vol, attack, dur);
+    s.buffer = this.noiseBuf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
+    s.connect(f); f.connect(g); this.route(g, pan, wet);
+    s.start(0, Math.random() * 0.5); s.stop(this.ctx.currentTime + dur + 0.02);
+  },
+  drip() { const f = 700 + Math.random() * 900; this.tone('sine', f, f * 1.8, 0.07, 0.12, Math.random() * 2 - 1, true); },
+  crank() { this.hiss(1700, 7, 0.05, 0.5); this.tone('sawtooth', 130 + Math.random() * 30, 210, 0.12, 0.09); },
+  step(water) { water ? this.hiss(900, 1, 0.18, 0.3, 0, true) : this.hiss(220, 1.5, 0.07, 0.35); },
+  dig() { this.hiss(500 + Math.random() * 500, 2, 0.14, 0.55, 0, true); },
+  screech() { this.tone('sawtooth', 620 + Math.random() * 200, 340, 0.35, 0.14, 0, true, 0.05); },
+  thud(pan = 0, vol = 0.8) { this.tone('sine', 110, 32, 0.4, vol, pan, true); this.hiss(140, 1, 0.25, vol * 0.6, pan, true); },
+  groan(pan, vol) { this.tone('sawtooth', 72 + Math.random() * 30, 48, 1.3, vol * 0.35, pan, true, 0.4); this.hiss(380, 6, 1.1, vol * 0.5, pan, true, 0.5); },
+  shriek() { this.tone('sawtooth', 480, 1150, 0.5, 0.25, 0, true, 0.02); this.tone('square', 310, 190, 0.7, 0.12, 0, true); },
+  heart() { this.tone('sine', 62, 40, 0.14, 0.6); setTimeout(() => this.tone('sine', 52, 36, 0.14, 0.4), 160); },
+  match() { this.hiss(3200, 0.8, 0.4, 0.3); },
+  pick() { this.tone('triangle', 330, 220, 0.18, 0.2, 0, true); },
+  rumble() { this.hiss(90, 0.7, 2.5, 0.9, 0, true, 0.6); },
+  toggle() { this.muted = !this.muted; if (this.out) this.out.gain.value = this.muted ? 0 : 0.7; }
+};
+
+// ---------------------------------------------------------------- input
+const keys = Object.create(null);
+const mouse = { x: W / 2, y: H / 2, down: false, used: false };
+let crankHeld = false;
+
+function loadSetting(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+function saveSetting(key, value) { try { localStorage.setItem(key, value); } catch (e) { /* storage disabled */ } }
+function showMute() { $('muteLink').textContent = 'Sound: ' + (Sfx.muted ? 'OFF' : 'ON'); }
+function setScan(on) {
+  $('scan').style.display = on ? '' : 'none';
+  $('scanLink').textContent = 'Scanlines: ' + (on ? 'ON' : 'OFF');
+}
+function toggleMute() { Sfx.toggle(); showMute(); saveSetting('well09-sound', Sfx.muted ? 'off' : 'on'); }
+function toggleScan() {
+  const on = $('scan').style.display === 'none';
+  setScan(on); saveSetting('well09-scan', on ? 'on' : 'off');
+}
+Sfx.muted = loadSetting('well09-sound') === 'off';
+showMute();
+setScan(loadSetting('well09-scan') !== 'off');
+function toggleLight() {
+  if (S.mode !== 'play' || S.p.hidden) return;
+  S.p.on = !S.p.on; Sfx.hiss(2400, 5, 0.04, 0.35);
+}
+function strikeMatch() {
+  if (S.mode !== 'play' || S.p.hidden || S.flare > 0) return;
+  if (S.inv.matches < 1) { say('No matches left.'); return; }
+  S.inv.matches--; S.flare = 7; S.flareX = S.p.x; S.flareY = S.p.y; Sfx.match(); updateInventory();
+}
+
+addEventListener('keydown', e => {
+  if (window.PS1Support && window.PS1Support.isOpen()) return;
+  if (e.target.tagName === 'INPUT') {
+    if (e.code === 'Escape') e.target.blur();
+    return;
+  }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  Sfx.init();
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+  keys[e.code] = true;
+  if (e.repeat) return;
+  if (e.code === 'KeyM') toggleMute();
+  if (e.code === 'KeyV') toggleScan();
+  if (S.mode === 'title') { if (e.code === 'Enter') newGame(); return; }
+  if (S.mode === 'dead') { if (e.code === 'Enter') retryLevel(); if (e.code === 'KeyR') newGame(); return; }
+  if (S.mode === 'won') { if (e.code === 'Enter') S.mode = 'title'; return; }
+  if (S.mode === 'note') { if (['KeyE', 'Escape', 'Enter'].includes(e.code)) { S.mode = 'play'; keys[e.code] = false; } return; }
+  if (S.mode === 'pause') { if (e.code === 'Escape' || e.code === 'Enter') S.mode = 'play'; return; }
+  if (e.code === 'Escape') S.mode = 'pause';
+  if (e.code === 'KeyF') toggleLight();
+  if (e.code === 'KeyQ') strikeMatch();
+  if (e.code === 'KeyE') interact();
+  if (e.code === 'KeyG') { e.preventDefault(); startCarving(); }
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+function releaseAll() { for (const k in keys) keys[k] = false; mouse.down = false; crankHeld = false; }
+addEventListener('blur', () => { releaseAll(); if (S.mode === 'play') S.mode = 'pause'; });
+
+function aim(e) {
+  const r = canvas.getBoundingClientRect();
+  mouse.x = (e.clientX - r.left) / r.width * W;
+  mouse.y = (e.clientY - r.top) / r.height * H;
+  mouse.used = true;
+}
+canvas.addEventListener('pointermove', aim);
+canvas.addEventListener('pointerdown', e => {
+  Sfx.init(); aim(e);
+  if (document.activeElement) document.activeElement.blur();
+  if (S.mode === 'title') newGame();
+  else if (S.mode === 'dead') retryLevel();
+  else if (S.mode === 'note' || S.mode === 'pause') S.mode = 'play';
+  else if (S.mode === 'play') mouse.down = true; // aim and dig only; one-press actions need E
+});
+addEventListener('pointerup', () => { mouse.down = false; crankHeld = false; });
+addEventListener('pointercancel', () => { mouse.down = false; crankHeld = false; });
+
+$('crankBtn').addEventListener('pointerdown', e => { e.preventDefault(); Sfx.init(); crankHeld = true; });
+for (const [id, fn] of [['lightBtn', toggleLight], ['matchBtn', strikeMatch]])
+  $(id).addEventListener('click', e => { Sfx.init(); fn(); e.currentTarget.blur(); });
+$('muteLink').addEventListener('click', e => { e.preventDefault(); Sfx.init(); toggleMute(); });
+$('scanLink').addEventListener('click', e => { e.preventDefault(); toggleScan(); });
+
+// ---------------------------------------------------------------- interaction
+function facingTile(test) {
+  const p = S.p;
+  for (const off of [0, -0.6, 0.6, -1.2, 1.2]) {
+    for (const reach of [8, 14]) {
+      const x = Math.floor((p.x + Math.cos(p.a + off) * reach) / T);
+      const y = Math.floor((p.y + Math.sin(p.a + off) * reach) / T);
+      if (test(tileAt(x, y), x, y)) return { x, y, t: tileAt(x, y) };
+    }
+  }
+  return null;
+}
+function nearTile(type, range = 15) {
+  const p = S.p, cx = Math.floor(p.x / T), cy = Math.floor(p.y / T);
+  for (let y = cy - 1; y <= cy + 1; y++)
+    for (let x = cx - 1; x <= cx + 1; x++)
+      if (tileAt(x, y) === type && dist(p.x, p.y, x * T + 8, y * T + 8) <= range + 8) return { x, y };
+  return null;
+}
+const nearItem = () => S.level.items.find(i => dist(i.x, i.y, S.p.x, S.p.y) < 13);
+const carvingAt = (x, y) => S.level.carvings.filter(c => c.x === x && c.y === y);
+
+// What would [E] do right now? Returns {label, run} for presses or {label, hold} for digging.
+function action() {
+  const p = S.p;
+  if (p.hidden) return { label: 'E: climb out', run: () => { p.hidden = false; Sfx.screech(); S.noise = Math.max(S.noise, 25); } };
+  const item = nearItem();
+  if (item) return { label: item.type === 'note' ? 'E: read' : 'E: take', run: () => take(item) };
+
+  if (S.level.index === 4 && S.escape >= 0 && nearTile(ROPE)) return { label: 'E: climb the rope!', run: win };
+  const hole = nearTile(HOLE, 8);
+  if (hole) return { label: 'E: climb down', run: descend };
+  const gate = nearTile(SEALGATE);
+  if (gate) return { label: 'E: the sealed gate', run: openGate };
+  if (S.escape < 0 && nearTile(SOURCE)) return { label: 'Hold E: break the stone', hold: { key: 'source', time: 3, noise: 75, done: breakSource } };
+
+  const dig = facingTile(t => t === CLAY || t === GRATE);
+  if (dig) {
+    const key = dig.y * MW + dig.x;
+    if (dig.t === CLAY) {
+      if (!S.inv.spoon && !S.inv.crowbar) return { label: 'Soft clay. You need a tool.' };
+      return { label: 'Hold E: dig', hold: { key, time: S.inv.crowbar ? 0.9 : 2.2, noise: S.inv.crowbar ? 58 : 44,
+               done: () => { S.level.g[key] = FLOOR; Sfx.thud(0, 0.4); } } };
+    }
+    if (!S.inv.crowbar) return { label: 'Iron grate. You need a pry bar.' };
+    return { label: 'Hold E: pry the iron', hold: { key, time: 2.4, noise: 80, grate: true,
+             done: () => { S.level.g[key] = FLOOR; Sfx.thud(0, 1); S.noise = 100; S.shake = 0.3; } } };
+  }
+  const locker = facingTile(t => t === LOCKER);
+  if (locker) return { label: 'E: hide in locker', run: () => {
+    p.hidden = true; p.on = false; S.flare = 0; Sfx.screech(); S.noise = Math.max(S.noise, 20);
+    // anything already on your heels saw where you went
+    for (const s of S.level.stalkers) if (s.state === 'hunt' && dist(s.x, s.y, p.x, p.y) < 56 && lineClear(s.x, s.y, p.x, p.y)) {
+      p.hidden = false; hurt(s); say('It saw you climb in. It dragged you out.');
+    }
+  } };
+  const wall = facingTile((t, x, y) => carvingAt(x, y).length > 0);
+  if (wall) return { label: 'E: read the wall', run: () => {
+    const list = carvingAt(wall.x, wall.y).slice(0, 4);
+    S.note = ['Scratched into the stone', list.map(c => '"' + c.text + '"  - ' + c.author).join('\n\n')];
+    S.mode = 'note';
+  } };
+  return null;
+}
+
+function interact() {
+  const a = action();
+  if (a && a.run) a.run();
+}
+
+function take(item) {
+  const inv = S.inv;
+  if (item.type === 'note') {
+    S.note = NOTES[item.note]; S.mode = 'note'; Sfx.pick(); return;
+  }
+  S.level.items.splice(S.level.items.indexOf(item), 1);
+  Sfx.pick();
+  if (item.type === 'spoon') { inv.spoon = true; say('A rusty spoon. Face soft clay and hold E.'); }
+  if (item.type === 'crowbar') { inv.crowbar = true; say('A crowbar. It bites clay fast and will shift iron. Loudly.'); }
+  if (item.type === 'matches') { inv.matches += 3; say('Three dry matches. [Q]'); }
+  if (item.type === 'seal') { inv.seals++; say('A carved clay seal, heavy as a stone. (' + inv.seals + '/3)'); }
+  if (item.type === 'oil') { inv.oil = true; say('A tin of lamp oil. Good for rusted hinges.'); }
+  if (item.type === 'rag') {
+    if (S.p.hp >= 100) { inv.rag++; say('A clean rag. You will use it when you bleed.'); }
+    else { S.p.hp = Math.min(100, S.p.hp + 40); say('You bind your wounds.'); }
+  }
+  updateInventory();
+}
+
+function descend() {
+  const def = S.level.def;
+  if (def.needSeal && S.inv.seals < def.needSeal) { say('The cap stone will not move. A round hollow waits in it.'); Sfx.thud(0, 0.3); return; }
+  Sfx.rumble();
+  enterLevel(S.level.index + 1);
+}
+
+function openGate() {
+  if (S.inv.seals < 3 || !S.inv.oil) {
+    say('Seals ' + S.inv.seals + '/3. ' + (S.inv.oil ? 'You have oil.' : 'The hinges are rusted solid.'));
+    Sfx.thud(0, 0.3); return;
+  }
+  Sfx.rumble(); S.inv.oil = false; updateInventory();
+  enterLevel(4);
+}
+
+function breakSource() {
+  S.escape = 35; S.noise = 100; S.shake = 1.5; Sfx.rumble(); Sfx.shriek();
+  S.level.g[S.level.g.indexOf(SOURCE)] = WATER;
+  for (const s of S.level.stalkers) { s.state = 'hunt'; s.hunt = 999; s.repath = 0; }
+  say('THE WATER IS COMING. GET TO THE ROPE.', 6);
+}
+
+function win() {
+  S.mode = 'won'; Sfx.rumble(); logDescent('escaped');
+}
+
+function hurt(s) {
+  const p = S.p;
+  if (p.inv > 0) return;
+  p.hp -= 34; p.inv = 1.6; S.shake = 0.5; s.stun = 1.8;
+  Sfx.shriek(); Sfx.thud();
+  if (p.hp > 0 && p.hp < 70 && S.inv.rag > 0) { S.inv.rag--; p.hp = Math.min(100, p.hp + 40); say('Something tears you. You bind it with the rag. RUN.'); updateInventory(); }
+  else say('Something tears at you. RUN.', 2);
+  if (p.hp <= 0) die('They have you.');
+}
+
+function die(why) {
+  S.p.hp = 0; S.mode = 'dead'; S.note = [why, '']; logDescent('consumed');
+}
+
+// ---------------------------------------------------------------- update
+let stepClock = 0, crankClock = 0, workClock = 0;
+
+function update(dt) {
+  const p = S.p, L = S.level;
+  S.time += dt; S.msgT -= dt; p.inv -= dt; S.shake = Math.max(0, S.shake - dt);
+
+  // aim
+  const cam = camera();
+  if (mouse.used) p.a = Math.atan2(mouse.y + cam.y - p.y, mouse.x + cam.x - p.x);
+
+  // movement
+  let mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+  let my = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
+  const cranking = !p.hidden && (keys.Space || crankHeld);
+  const creeping = !!keys.KeyC;
+  const wading = tileAt(Math.floor(p.x / T), Math.floor(p.y / T)) === WATER;
+  let sprinting = false, level = 0;
+  p.moving = false;
+  if ((mx || my) && !p.hidden) {
+    const len = Math.hypot(mx, my);
+    sprinting = (keys.ShiftLeft || keys.ShiftRight) && p.stam > 1 && !cranking && !creeping;
+    let speed = creeping ? 26 : sprinting ? 78 : 46;
+    if (cranking) speed *= 0.45;
+    if (wading) speed *= 0.75;
+    const ox = p.x, oy = p.y;
+    move(p, mx / len * speed * dt, my / len * speed * dt, 4.5);
+    p.moving = p.x !== ox || p.y !== oy;
+    if (!mouse.used) p.a = Math.atan2(my, mx);
+    if (p.moving) {
+      level = creeping ? 5 : sprinting ? 58 : 22;
+      if (wading) level += creeping ? 9 : 22;
+      p.walk += dt * speed / 8; stepClock -= dt * speed;
+      if (stepClock <= 0) { stepClock = 18; if (!creeping || wading) Sfx.step(wading); }
+    }
+  }
+  p.stam = clamp(p.stam + (sprinting && p.moving ? -24 : 11) * dt, 0, 100);
+
+  // dynamo and battery
+  if (cranking) {
+    p.bat = Math.min(100, p.bat + 20 * dt);
+    level = Math.max(level, 68);
+    crankClock -= dt;
+    if (crankClock <= 0) { crankClock = 0.16; Sfx.crank(); }
+  }
+  p.bat = Math.max(0, p.bat - (p.on ? 1.8 : 0.2) * dt);
+  if (S.flare > 0) S.flare -= dt;
+
+  // digging / prying / breaking
+  const a = action();
+  S.prompt = a ? a.label : '';
+  if (a && a.hold && (keys.KeyE || mouse.down) && !p.moving && !cranking) {
+    if (S.workTile !== a.hold.key) { S.workTile = a.hold.key; S.work = 0; }
+    S.work += dt / a.hold.time;
+    level = Math.max(level, a.hold.noise);
+    workClock -= dt;
+    if (workClock <= 0) { workClock = 0.28; a.hold.grate ? Sfx.screech() : Sfx.dig(); }
+    if (S.work >= 1) { S.work = 0; S.workTile = -1; a.hold.done(); }
+  } else if (S.work > 0) {
+    S.work = Math.max(0, S.work - dt * 0.5);
+  }
+
+  S.noise = Math.max(level, S.noise - 45 * dt, 0);
+
+  updateStalkers(dt);
+  if (S.mode !== 'play') return;
+
+  // the rising water
+  if (S.escape >= 0) {
+    S.escape = Math.max(0, S.escape - dt); S.shake = Math.max(S.shake, 0.12);
+    if (S.escape === 0) { die('The water reached you first.'); return; }
+  }
+
+  // ambience
+  S.drip -= dt;
+  if (S.drip <= 0) { S.drip = 0.5 + Math.random() * 3.5; Sfx.drip(); }
+  S.event -= dt;
+  if (S.event <= 0) {
+    S.event = 16 + Math.random() * 28;
+    Sfx.thud(Math.random() * 2 - 1, 0.25);
+    if (S.msgT <= 0) say(['Something shifts above you.', 'A bucket scrapes stone. There is no bucket.',
+      'Someone whispers your grandfather\'s name.', 'Dust falls. Then stops.'][(Math.random() * 4) | 0], 3);
+  }
+  let nearest = 999;
+  for (const s of L.stalkers) nearest = Math.min(nearest, dist(s.x, s.y, p.x, p.y));
+  S.heart -= dt;
+  if (nearest < 100 && S.heart <= 0) { S.heart = 0.35 + nearest / 110; Sfx.heart(); }
+}
+
+function inBeam(x, y) {
+  const p = S.p;
+  if (!p.on || p.bat <= 0 || p.hidden) return false;
+  const d = dist(x, y, p.x, p.y);
+  if (d > beamRange()) return false;
+  let diff = Math.atan2(y - p.y, x - p.x) - p.a;
+  diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+  return Math.abs(diff) < 0.46 && lineClear(p.x, p.y, x, y);
+}
+const beamRange = () => 70 + Math.min(1, S.p.bat / 50) * 80;
+
+function updateStalkers(dt) {
+  const p = S.p;
+  const still = !p.moving && S.noise < 8;
+  for (const s of S.level.stalkers) {
+    const d = dist(s.x, s.y, p.x, p.y);
+    const pan = (s.x - p.x) / 140;
+    s.groan -= dt;
+    if (s.groan <= 0) {
+      s.groan = (s.state === 'hunt' ? 1.4 : 4) + Math.random() * 4;
+      if (d < 220) Sfx.groan(pan, 1 - d / 240);
+    }
+    if (s.stun > 0) { s.stun -= dt; continue; }
+
+    // the beam warms their skin
+    s.heat = inBeam(s.x, s.y) ? s.heat + dt : Math.max(0, s.heat - dt * 0.7);
+
+    const heard = !p.hidden && S.noise > 8 && d < S.noise * 2.9 + 8;
+    const felt = s.heat > 1.3;
+    const bumped = !p.hidden && !still && d < 22;
+    const close = S.noise > 40 && d < 110;
+    if (felt || bumped || (heard && (close || s.state === 'hunt'))) {
+      if (s.state !== 'hunt') { s.state = 'hunt'; s.repath = 0; Sfx.shriek(); }
+      s.hunt = Math.max(s.hunt, 3.5); s.tx = p.x; s.ty = p.y;
+    } else if (heard && s.state !== 'hunt') {
+      if (s.state !== 'investigate' || dist(s.tx, s.ty, p.x, p.y) > 24) { s.state = 'investigate'; s.tx = p.x; s.ty = p.y; s.repath = 0; }
+    }
+
+    if (s.state === 'hunt') {
+      s.hunt -= dt;
+      if (S.escape >= 0) { s.tx = p.x; s.ty = p.y; }
+      if (s.hunt <= 0 || (p.hidden && S.escape < 0)) { s.state = 'investigate'; s.wait = 2; s.repath = 0; s.hunt = 0; }
+    }
+
+    // a still, dark, silent body: it stops, sniffs, and moves on
+    if (s.state !== 'hunt' && d < 20 && (p.hidden || (still && S.escape < 0))) {
+      if (s.state !== 'leave') {
+        s.state = 'leave'; s.wait = 1.8; Sfx.groan(pan, 0.9); s.path = [];
+        let far = randomFloor();
+        for (let i = 0; i < 8; i++) { const c = randomFloor(); if (dist(c.x, c.y, p.x, p.y) > dist(far.x, far.y, p.x, p.y)) far = c; }
+        s.tx = far.x; s.ty = far.y; s.repath = 0;
+      }
+    }
+    if ((s.state === 'leave' || s.state === 'patrol') && s.wait > 0) { s.wait -= dt; continue; }
+
+    s.repath -= dt;
+    if (s.repath <= 0) {
+      s.repath = 0.45;
+      s.path = findPath(s.x, s.y, s.tx, s.ty);
+      if (s.path === null) { s.path = []; if (s.state !== 'hunt') { const n = randomFloor(); s.tx = n.x; s.ty = n.y; s.state = 'patrol'; } }
+    }
+    const speed = S.escape >= 0 ? 41 : s.state === 'hunt' ? 58 : s.state === 'investigate' ? 36 : 21;
+    let next = s.path.length ? s.path[0] : null;
+    if (!next && s.state === 'hunt' && d < 24) next = p;
+    if (next) {
+      const nd = dist(s.x, s.y, next.x, next.y), step = Math.min(speed * dt, nd);
+      if (nd > 0.01) {
+        s.x += (next.x - s.x) / nd * step; s.y += (next.y - s.y) / nd * step;
+        if (Math.abs(next.x - s.x) > 1) s.face = next.x > s.x ? 1 : -1;
+        s.anim += step / 7;
+      }
+      if (next !== p && dist(s.x, s.y, next.x, next.y) < 1.5) s.path.shift();
+    } else if (s.state !== 'hunt') {
+      if (dist(s.x, s.y, s.tx, s.ty) < 12) {
+        if (s.state === 'investigate' && s.wait > 0) { s.wait -= dt; continue; }
+        const n = randomFloor(); s.tx = n.x; s.ty = n.y; s.state = 'patrol'; s.wait = 0.6 + Math.random() * 2; s.repath = 0;
+      }
+    }
+
+    const touch = dist(s.x, s.y, p.x, p.y);
+    const safe = p.hidden || (still && s.state !== 'hunt' && S.escape < 0);
+    if (touch < 10 && !safe) { hurt(s); if (S.mode !== 'play') return; }
+  }
+}
+
+// ---------------------------------------------------------------- textures and sprites
+const PALETTES = [
+  { rock: [74, 76, 78], floor: [62, 54, 44] },   // dry slate
+  { rock: [66, 74, 72], floor: [52, 58, 56] },   // wet stone
+  { rock: [92, 70, 52], floor: [70, 52, 38] },   // clay
+  { rock: [84, 66, 58], floor: [58, 52, 48] },   // old brick
+  { rock: [54, 58, 64], floor: [44, 44, 46] }    // the bottom
+];
+let TEX = [];
+
+function tex(base, seed, grain, paint) {
+  const c = document.createElement('canvas'); c.width = c.height = T;
+  const g = c.getContext('2d'), img = g.createImageData(T, T), r = rng(seed);
+  for (let i = 0; i < T * T; i++) {
+    const n = (r() - 0.5) * grain;
+    img.data[i * 4] = base[0] + n; img.data[i * 4 + 1] = base[1] + n; img.data[i * 4 + 2] = base[2] + n * 0.8;
+    img.data[i * 4 + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  if (paint) paint(g, r);
+  return c;
+}
+function rect(g, color, x, y, w, h) { g.fillStyle = color; g.fillRect(x, y, w, h); }
+
+function buildTextures() {
+  TEX = PALETTES.map((pal, li) => {
+    const stones = (g, r) => {
+      if (li === 3) {
+        for (let y = 0; y < T; y += 5) {
+          rect(g, '#1d1815', 0, y, T, 1);
+          rect(g, '#1d1815', (y % 10 ? 4 : 11), y, 1, 5);
+        }
+      } else {
+        for (let i = 0; i < 5; i++) {
+          const x = (r() * 13) | 0, y = (r() * 13) | 0, w = 3 + ((r() * 5) | 0);
+          rect(g, 'rgba(0,0,0,.4)', x, y + 2, w, 1); rect(g, 'rgba(190,190,170,.18)', x, y, w, 1);
+        }
+      }
+    };
+    const grit = (g, r) => { for (let i = 0; i < 7; i++) rect(g, r() < 0.5 ? 'rgba(0,0,0,.3)' : 'rgba(180,170,140,.2)', (r() * 15) | 0, (r() * 15) | 0, 2, 1); };
+    const floor = [0, 1, 2].map(i => tex(pal.floor, li * 50 + i, 22, grit));
+    const over = (paint, i = 0) => {
+      const c = document.createElement('canvas'); c.width = c.height = T;
+      const g = c.getContext('2d'); g.drawImage(floor[i], 0, 0); paint(g); return c;
+    };
+    const set = [];
+    set[ROCK] = [0, 1, 2].map(i => tex(pal.rock, li * 70 + i, 34, stones));
+    set[FLOOR] = floor;
+    set[CLAY] = [0, 1].map(i => tex([112, 76, 48], 300 + i, 24, (g, r) => {
+      for (let k = 0; k < 6; k++) { const x = (r() * 12) | 0, y = (r() * 13) | 0; rect(g, '#4c2f1f', x, y, 4, 1); rect(g, '#9a7050', x + 1, y + 1, 2, 1); }
+    }));
+    set[GRATE] = [over(g => {
+      for (let x = 1; x < T; x += 4) { rect(g, '#6b3d24', x, 0, 2, T); rect(g, '#9a6a45', x, 0, 1, T); }
+      rect(g, '#4d2c1b', 0, 3, T, 2); rect(g, '#4d2c1b', 0, 11, T, 2);
+    })];
+    set[WATER] = [0, 1, 2].map(i => tex([34, 46, 48], 400 + i, 8, g => {
+      rect(g, '#57666a', 2 + i * 4, 4, 4, 1); rect(g, '#46555a', 9 - i * 3, 11, 5, 1);
+    }));
+    set[LOCKER] = [tex([86, 78, 66], 500, 20, g => {
+      rect(g, '#14110e', 0, 0, 1, T); rect(g, '#14110e', 15, 0, 1, T); rect(g, '#2a241d', 8, 1, 1, 14);
+      for (let y = 3; y < 8; y += 2) { rect(g, '#14110e', 3, y, 4, 1); rect(g, '#14110e', 10, y, 4, 1); }
+      rect(g, '#7a3f22', 2, 12, 4, 3); rect(g, '#7a3f22', 11, 9, 2, 2); rect(g, '#bcb09a', 6, 9, 1, 2);
+    })];
+    set[PILLAR] = [over(g => {
+      rect(g, 'rgba(0,0,0,.5)', 2, 12, 13, 4);
+      g.drawImage(set[ROCK][1], 2, 1, 12, 13, 2, 1, 12, 13);
+      rect(g, 'rgba(200,200,180,.25)', 2, 1, 12, 2); rect(g, '#16171a', 13, 2, 1, 12);
+    })];
+    set[HOLE] = [over(g => {
+      rect(g, '#6a6258', 2, 3, 12, 10); rect(g, '#6a6258', 4, 1, 8, 14);
+      rect(g, '#000', 3, 4, 10, 8); rect(g, '#000', 5, 3, 6, 10);
+      rect(g, '#7c6a48', 7, 1, 1, 6);
+    })];
+    set[SEALGATE] = [tex([72, 52, 40], 600, 18, g => {
+      rect(g, '#1b120d', 7, 0, 2, T);
+      for (const [x, y] of [[2, 3], [10, 3], [6, 9]]) { rect(g, '#a8906a', x, y, 4, 4); rect(g, '#241a12', x + 1, y + 1, 2, 2); }
+      rect(g, '#3a261a', 0, 0, T, 2); rect(g, '#3a261a', 0, 14, T, 2);
+    })];
+    set[ROPE] = [over(g => {
+      for (let y = 0; y < 9; y++) rect(g, y % 2 ? '#a89066' : '#7d6844', 7, y, 2, 1);
+      rect(g, '#6a4a2e', 4, 8, 8, 6); rect(g, '#2d1f14', 4, 9, 8, 1); rect(g, '#2d1f14', 4, 12, 8, 1);
+    })];
+    set[SOURCE] = [over(g => {
+      rect(g, '#8d877a', 1, 4, 14, 9); rect(g, '#6c665b', 3, 2, 10, 13);
+      rect(g, '#2a2824', 4, 7, 8, 1); rect(g, '#2a2824', 8, 3, 1, 10); rect(g, '#2a2824', 5, 4, 1, 3);
+    })];
+    return set;
+  });
+}
+
+function drawItem(g, it, x, y) {
+  const r = (c, a, b, w, h) => rect(g, c, x + a, y + b, w, h);
+  switch (it.type) {
+    case 'spoon': r('#b0845c', -4, 2, 6, 1); r('#c49a72', 2, 0, 3, 3); r('#7a4a30', -4, 3, 6, 1); break;
+    case 'crowbar': r('#9b5b3c', -5, 3, 10, 2); r('#9b5b3c', 4, -2, 2, 5); r('#c9a58a', 2, -3, 3, 1); break;
+    case 'matches': r('#9c8758', -4, -2, 8, 5); r('#4a2a1c', -4, 1, 8, 2); r('#d8cbb0', -2, -4, 1, 2); r('#d8cbb0', 1, -4, 1, 2); break;
+    case 'seal': r('#b59a74', -3, -4, 6, 8); r('#b59a74', -4, -3, 8, 6); r('#4a3524', -1, -2, 2, 4); r('#4a3524', -2, -1, 4, 2); break;
+    case 'oil': r('#6f7260', -3, -3, 6, 7); r('#a5a690', -1, -5, 2, 2); r('#3b3d33', -3, 0, 6, 1); break;
+    case 'rag': r('#b7b0a0', -3, -2, 7, 4); r('#8d8677', -2, 1, 6, 2); r('#7a3a30', 0, -1, 2, 1); break;
+    default: r('#c9bf9e', -3, -4, 7, 8); r('#4c463a', -2, -2, 5, 1); r('#4c463a', -2, 0, 4, 1); r('#4c463a', -2, 2, 5, 1);
+  }
+}
+
+function drawPlayer(g, x, y) {
+  const p = S.p, bob = p.moving ? Math.round(Math.sin(p.walk * 2)) : 0;
+  rect(g, 'rgba(0,0,0,.45)', x - 5, y + 4, 10, 3);
+  rect(g, '#2f2a24', x - 3, y + 3 - Math.max(0, bob), 2, 3); rect(g, '#2f2a24', x + 1, y + 3 + Math.min(0, bob), 2, 3);
+  rect(g, '#6c6a52', x - 4, y - 3, 8, 7); rect(g, '#52503e', x - 4, y + 2, 8, 2);
+  rect(g, '#c29b7c', x - 3, y - 7, 6, 5); rect(g, '#4a3222', x - 3, y - 8, 6, 2);
+  const hx = Math.round(x + Math.cos(p.a) * 5), hy = Math.round(y + Math.sin(p.a) * 5);
+  rect(g, '#8f8a7c', hx - 1, hy - 1, 3, 3);
+}
+
+function drawStalker(g, s, x, y) {
+  const swing = Math.round(Math.sin(s.anim * 2) * 2), hunt = s.state === 'hunt';
+  rect(g, 'rgba(0,0,0,.5)', x - 6, y + 5, 12, 3);
+  rect(g, '#68675f', x - 3, y + 1, 2, 6 - Math.max(0, swing)); rect(g, '#68675f', x + 2, y + 1, 2, 6 + Math.min(0, swing));
+  rect(g, '#7c7c74', x - 3, y - 6, 7, 8);
+  rect(g, '#5f5b52', x - 3, y - 3, 7, 1); rect(g, '#5f5b52', x - 3, y - 1, 7, 1);
+  // long arms, dragging or reaching
+  const ay = hunt ? y - 7 : y - 4;
+  rect(g, '#87877e', x - 6, ay + swing, 2, 11); rect(g, '#87877e', x + 5, ay - swing, 2, 11);
+  rect(g, '#95958c', x - 3 + s.face * 2, y - 11, 6, 6);
+  rect(g, '#1a1612', x - 2 + s.face * 2, y - 9, 4, 1);
+  if (hunt) rect(g, '#2a0d0a', x - 2 + s.face * 2, y - 7, 4, 2);
+}
+
+// ---------------------------------------------------------------- renderer
+const RAYS = 720;
+const beamRays = new Float32Array(RAYS), flareRays = new Float32Array(RAYS);
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => v / 16 - 0.47);
+
+function castRays(out, ox, oy, range) {
+  for (let i = 0; i < RAYS; i++) {
+    const a = i / RAYS * PI2 - Math.PI, dx = Math.cos(a), dy = Math.sin(a);
+    let d = 0;
+    while (d < range) {
+      d += 2;
+      if (opaque(tileAt(Math.floor((ox + dx * d) / T), Math.floor((oy + dy * d) / T)))) break;
+    }
+    out[i] = d + 10; // light spills onto the face it hits
+  }
+}
+
+function camera() {
+  return { x: Math.round(clamp(S.p.x - W / 2, 0, MW * T - W)), y: Math.round(clamp(S.p.y - H / 2, 0, MH * T - H)) };
+}
+
+function renderWorld() {
+  const L = S.level, p = S.p, set = TEX[L.index];
+  const cam = camera();
+  if (S.shake > 0) { cam.x += Math.round((Math.random() - 0.5) * S.shake * 8); cam.y += Math.round((Math.random() - 0.5) * S.shake * 8); }
+
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+  const x0 = Math.floor(cam.x / T), y0 = Math.floor(cam.y / T);
+  const wave = Math.floor(S.time * 2);
+  for (let ty = y0; ty <= y0 + 15; ty++)
+    for (let tx = x0; tx <= x0 + 20; tx++) {
+      const t = tileAt(tx, ty), variants = set[t];
+      let v = (tx * 7 + ty * 13 + ((tx * ty) % 5)) % variants.length;
+      if (v < 0) v = 0;
+      if (t === WATER) v = (v + wave) % variants.length;
+      const sx = tx * T - cam.x, sy = ty * T - cam.y;
+      ctx.drawImage(variants[v], sx, sy);
+      // wall faces get a lit lip and a shadowed foot
+      if ((t === ROCK || t === CLAY) && walkable(tileAt(tx, ty + 1))) {
+        rect(ctx, 'rgba(0,0,0,.5)', sx, sy + 11, T, 5); rect(ctx, 'rgba(220,210,180,.22)', sx, sy + 10, T, 1);
+      }
+      if (S.workTile === ty * MW + tx && S.work > 0)
+        for (let k = 0; k < S.work * 18; k++) rect(ctx, '#140d08', sx + (k * 7) % 14, sy + (k * 11) % 14, 3, 1);
+    }
+
+  for (const c of L.carvings) {
+    const sx = c.x * T - cam.x, sy = c.y * T - cam.y;
+    if (sx < -T || sy < -T || sx > W || sy > H) continue;
+    rect(ctx, '#d5ccb4', sx + 3, sy + 4, 1, 6); rect(ctx, '#d5ccb4', sx + 6, sy + 5, 1, 5);
+    rect(ctx, '#d5ccb4', sx + 9, sy + 4, 1, 6); rect(ctx, '#d5ccb4', sx + 2, sy + 7, 10, 1);
+  }
+  for (const it of L.items) drawItem(ctx, it, Math.round(it.x - cam.x), Math.round(it.y - cam.y));
+  for (const s of L.stalkers) drawStalker(ctx, s, Math.round(s.x - cam.x), Math.round(s.y - cam.y));
+  if (!p.hidden) drawPlayer(ctx, Math.round(p.x - cam.x), Math.round(p.y - cam.y));
+
+  applyLight(cam);
+
+  // eyes catch what little light there is when one is coming for you
+  for (const s of L.stalkers) {
+    if (s.state !== 'hunt' || dist(s.x, s.y, p.x, p.y) > 130 || !lineClear(p.x, p.y, s.x, s.y)) continue;
+    const ex = Math.round(s.x - cam.x) + s.face * 2, ey = Math.round(s.y - cam.y) - 10;
+    rect(ctx, '#a79c82', ex - 2, ey, 1, 1); rect(ctx, '#a79c82', ex + 1, ey, 1, 1);
+  }
+}
+
+function applyLight(cam) {
+  const p = S.p;
+  const px = p.x - cam.x, py = p.y - cam.y;
+  let power = (p.on && p.bat > 0 && !p.hidden) ? 0.55 + Math.min(1, p.bat / 45) * 0.55 : 0;
+  if (power && p.bat < 22 && Math.random() < 0.18) power *= 0.25;
+  const range = beamRange();
+  if (power) castRays(beamRays, p.x, p.y, range);
+  const flare = S.flare > 0 ? Math.min(1, S.flare / 2) * (0.85 + Math.random() * 0.15) : 0;
+  const fx = S.flareX - cam.x, fy = S.flareY - cam.y;
+  if (flare) {
+    castRays(flareRays, S.flareX, S.flareY, 96);
+    rect(ctx, '#b06a30', fx - 1, fy + 3, 2, 2);
+  }
+  const aura = p.hidden ? 0.14 : 0.5;
+  const img = ctx.getImageData(0, 0, W, H), d = img.data;
+  const toRay = RAYS / PI2;
+  const ca = Math.cos(p.a), sa = Math.sin(p.a);
+  let i = 0;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++, i += 4) {
+      const dx = x - px, dy = y - py, dd = dx * dx + dy * dy;
+      let beam = 0, warm = 0, cold = 0;
+      if (dd < 676) cold = aura * (1 - Math.sqrt(dd) / 26);
+      if (power && dd < range * range) {
+        const r = Math.sqrt(dd) || 1;
+        const along = (dx * ca + dy * sa) / r; // cosine of angle off the aim
+        if (along > 0.86) {
+          const ray = ((Math.atan2(dy, dx) + Math.PI) * toRay | 0) % RAYS;
+          if (r <= beamRays[ray]) beam = power * Math.min(1, (along - 0.86) / 0.07) * Math.min(1, (1 - r / range) * 1.7);
+        }
+      }
+      if (flare) {
+        const gx = x - fx, gy = y - fy, gd = gx * gx + gy * gy;
+        if (gd < 9216) {
+          const ray = ((Math.atan2(gy, gx) + Math.PI) * toRay | 0) % RAYS;
+          const r = Math.sqrt(gd);
+          if (r <= flareRays[ray]) warm = flare * (1 - r / 96);
+        }
+      }
+      const b = BAYER[((y & 3) << 2) | (x & 3)];
+      // dither both the falloff and the 15-bit colour, as the old hardware did
+      const lr = beam * 1.55 + warm * 1.7 + cold * 0.85;
+      const lg = beam * 1.3 + warm * 1.15 + cold * 0.95;
+      const lb = beam * 0.86 + warm * 0.66 + cold * 1.1;
+      if (lr + lg + lb <= 0.001) { d[i] = d[i + 1] = d[i + 2] = 0; continue; }
+      const q = b * 12;
+      // clamp before masking: out-of-range values would wrap into bright false colours
+      const cr = d[i] * lr + q, cg = d[i + 1] * lg + q, cb = d[i + 2] * lb + q;
+      d[i] = (cr < 0 ? 0 : cr > 255 ? 255 : cr) & 0xF8;
+      d[i + 1] = (cg < 0 ? 0 : cg > 255 ? 255 : cg) & 0xF8;
+      d[i + 2] = (cb < 0 ? 0 : cb > 255 ? 255 : cb) & 0xF8;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+function text(str, x, y, color = '#b9ad92', size = 8, align = 'left') {
+  ctx.font = 'bold ' + size + 'px "Courier New", monospace';
+  ctx.textAlign = align; ctx.textBaseline = 'top';
+  ctx.fillStyle = '#000'; ctx.fillText(str, x + 1, y + 1);
+  ctx.fillStyle = color; ctx.fillText(str, x, y);
+}
+function wrap(str, chars) {
+  const out = [];
+  for (const para of str.split('\n')) {
+    let line = '';
+    for (let word of para.split(' ')) {
+      while (word.length > chars) { if (line) { out.push(line); line = ''; } out.push(word.slice(0, chars)); word = word.slice(chars); }
+      if ((line + ' ' + word).trim().length > chars) { out.push(line); line = word; }
+      else line = (line + ' ' + word).trim();
+    }
+    out.push(line);
+  }
+  return out;
+}
+
+function render() {
+  if (S.mode === 'title') { renderTitle(); return; }
+  renderWorld();
+  const p = S.p;
+  if (p.hidden) { for (let y = 30; y < 210; y += 26) rect(ctx, '#000', 0, y, W, 18); text('You hold your breath.', W / 2, 20, '#8c8472', 8, 'center'); }
+  if (p.hp < 70) {
+    ctx.strokeStyle = 'rgba(96,28,18,' + (0.25 + (70 - p.hp) / 160) + ')';
+    ctx.lineWidth = 10; ctx.strokeRect(0, 0, W, H);
+  }
+  text(S.level.def.depth + 'm  ' + S.level.def.name.toUpperCase(), 5, 5, '#8c8472');
+  if (S.escape >= 0) text('WATER ' + Math.ceil(S.escape), W - 5, 5, '#c0b49a', 10, 'right');
+  if (S.prompt) text(S.prompt, W / 2, 196, '#c8b98f', 8, 'center');
+  if (S.work > 0) { rect(ctx, '#222', 130, 188, 60, 4); rect(ctx, '#8f6d46', 130, 188, 60 * S.work, 4); }
+  if (S.msgT > 0) wrap(S.msg, 60).forEach((l, i) => text(l, W / 2, 210 + i * 10, '#b9ad92', 8, 'center'));
+
+  if (S.mode === 'note') {
+    rect(ctx, '#161310', 24, 24, 272, 192); rect(ctx, '#8b7f66', 26, 26, 268, 188); rect(ctx, '#1d1914', 28, 28, 264, 184);
+    text(S.note[0], W / 2, 36, '#c9b98c', 9, 'center');
+    wrap(S.note[1], 48).slice(0, 14).forEach((l, i) => text(l, 40, 54 + i * 10, '#bcb29c'));
+    text('[E] put it away', W / 2, 200, '#7d745f', 8, 'center');
+  }
+  if (S.mode === 'pause') {
+    rect(ctx, 'rgba(0,0,0,.75)', 0, 0, W, H);
+    text('PAUSED', W / 2, 100, '#b9ad92', 14, 'center');
+    text('Esc or click to continue', W / 2, 124, '#8c8472', 8, 'center');
+  }
+  if (S.mode === 'dead') {
+    rect(ctx, 'rgba(0,0,0,.88)', 0, 0, W, H);
+    text(S.note[0], W / 2, 80, '#8e3b2c', 13, 'center');
+    text('Consumed at ' + S.level.def.depth + ' metres.', W / 2, 108, '#9a917c', 8, 'center');
+    text('[Enter] wake at this depth', W / 2, 140, '#b9ad92', 8, 'center');
+    text('[R] start again from the top', W / 2, 154, '#8c8472', 8, 'center');
+  }
+  if (S.mode === 'won') {
+    rect(ctx, '#0a0c0d', 0, 0, W, H);
+    text('YOU CLIMBED OUT', W / 2, 36, '#c9b98c', 14, 'center');
+    wrap('By morning the well is full to the third stone. The water is cold and sweet. The village drinks it and asks you nothing.\n\nAt night, when you lean over the rim, something down there is humming the song your grandfather used to hum.', 48)
+      .forEach((l, i) => text(l, 24, 68 + i * 11, '#a8a490'));
+    text('[Enter] title', W / 2, 214, '#7d745f', 8, 'center');
+  }
+}
+
+function renderTitle() {
+  rect(ctx, '#000', 0, 0, W, H);
+  // looking down the well: rings of stone fading into black
+  const r = rng(9);
+  for (let ring = 0; ring < 9; ring++) {
+    const rad = 118 - ring * 11, shade = 62 - ring * 7;
+    for (let k = 0; k < 30; k++) {
+      const a = k / 30 * PI2 + ring * 0.13, v = shade + r() * 14;
+      if (v <= 4) continue;
+      rect(ctx, 'rgb(' + (v | 0) + ',' + (v * 0.93 | 0) + ',' + (v * 0.84 | 0) + ')',
+        Math.round(160 + Math.cos(a) * rad - 5), Math.round(120 + Math.sin(a) * rad - 4), 10, 7);
+    }
+  }
+  text('WELL-09', W / 2, 58, '#b89a6a', 30, 'center');
+  text('THE WELL IS NOT EMPTY', W / 2, 92, '#8c8472', 9, 'center');
+  if (Math.floor(performance.now() / 600) % 2) text('PRESS ENTER OR CLICK TO DESCEND', W / 2, 160, '#c8bca0', 9, 'center');
+  text('headphones recommended', W / 2, 206, '#6f6859', 8, 'center');
+}
+
+// ---------------------------------------------------------------- HUD
+function updateInventory() {
+  const inv = S.inv, list = $('inv'), items = [];
+  if (inv.spoon) items.push('Rusty spoon');
+  if (inv.crowbar) items.push('Crowbar');
+  items.push('Matches x' + inv.matches);
+  if (inv.seals) items.push('Ritual seals ' + inv.seals + '/3');
+  if (inv.oil) items.push('Lamp oil');
+  if (inv.rag) items.push('Rag x' + inv.rag);
+  list.replaceChildren(...items.map(t => { const li = document.createElement('li'); li.textContent = t; return li; }));
+}
+function updateHud() {
+  const p = S.p;
+  if (!S.level) return;
+  $('depth').textContent = S.level.def.depth + ' m';
+  $('levelName').textContent = S.level.def.name;
+  $('hpBar').style.width = Math.max(0, p.hp) + '%';
+  $('batBar').style.width = p.bat + '%';
+  $('batText').textContent = Math.ceil(p.bat) + '% ' + (p.on ? '' : '(out)');
+  $('noiseBar').style.width = S.noise + '%';
+  $('noiseText').textContent = S.noise < 9 ? 'silent' : S.noise < 30 ? 'soft' : S.noise < 60 ? 'carrying' : 'LOUD';
+  $('stamBar').style.width = p.stam + '%';
+}
+
+// ---------------------------------------------------------------- memory card: carvings and logs
+const WELL_CARVINGS_KEY = 'well09_carvings_v1';
+const WELL_DESCENTS_KEY = 'well09_descents_v1';
+const WELL_SEED_CARVINGS = {
+  0:  [{ text: 'do not crank near the east doorway', author: 'm.k.', slot: 'top' }],
+  15: [{ text: 'water carries every footstep. hold C.', author: 'tomas', slot: 'left' }],
+  35: [{ text: 'soft clay hides a way around them', author: 'ilka?', slot: 'top' }],
+  60: [{ text: 'three seals. check the corners first.', author: 'mason', slot: 'right' }],
+  90: [{ text: 'break the stone. do not look back.', author: 'grandpa', slot: 'top' }]
+};
+const WELL_SEED_DESCENTS = [
+  { depth: 60, fate: 'consumed', author: 'tomas', created: 1796433100 },
+  { depth: 35, fate: 'consumed', author: 'm.k.', created: 1796433137 },
+  { depth: 15, fate: 'consumed', author: 'anonymous', created: 1796433188 }
+];
+
+const author = $('author');
+try { author.value = localStorage.getItem('well09-name') || ''; } catch (e) { /* storage disabled */ }
+author.addEventListener('change', () => { try { localStorage.setItem('well09-name', author.value); } catch (e) { /* ignore */ } });
+
+function readStoreJson(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw) return JSON.parse(raw);
+  } catch (e) { /* private mode */ }
+  return fallback;
+}
+function writeStoreJson(key, val) {
+  try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) { /* private mode */ }
+}
+
+function resolveSeedCarvings(level) {
+  if (!level) return [];
+  const seeds = WELL_SEED_CARVINGS[level.def.depth] || [];
+  const room = level.rooms[level.def.start];
+  return seeds.map((s, idx) => {
+    let wx = room.cx, wy = Math.max(0, room.y0 - 1);
+    if (s.slot === 'left')  { wx = Math.max(0, room.x0 - 1); wy = room.cy; }
+    if (s.slot === 'right') { wx = Math.min(MW - 1, room.x1 + 1); wy = room.cy; }
+    // Ensure coordinate actually sits on a ROCK tile.
+    if (level.g[wy * MW + wx] !== ROCK) {
+      outer: for (let y = Math.max(0, room.y0 - 1); y <= Math.min(MH - 1, room.y1 + 1); y++) {
+        for (let x = Math.max(0, room.x0 - 1); x <= Math.min(MW - 1, room.x1 + 1); x++) {
+          if (level.g[y * MW + x] === ROCK) { wx = x; wy = y; break outer; }
+        }
+      }
+    }
+    return { id: -(idx + 1), depth: level.def.depth, x: wx, y: wy, text: s.text, author: s.author, created: 1796433000 };
+  });
+}
+
+function getAllDescents() {
+  const saved = readStoreJson(WELL_DESCENTS_KEY, null);
+  return Array.isArray(saved) ? saved : WELL_SEED_DESCENTS.slice();
+}
+
+function sortLeaders(list) {
+  return list.slice().sort((a, b) => {
+    const ea = a.fate === 'escaped' ? 1 : 0, eb = b.fate === 'escaped' ? 1 : 0;
+    if (eb !== ea) return eb - ea;
+    if (b.depth !== a.depth) return b.depth - a.depth;
+    return (a.created || 0) - (b.created || 0);
+  });
+}
+
+async function loadCarvings() {
+  const level = S.level, depth = level ? level.def.depth : 0;
+  const savedAll = readStoreJson(WELL_CARVINGS_KEY, []);
+  const userCarvings = Array.isArray(savedAll) ? savedAll.filter(c => c.depth === depth) : [];
+  const seeded = level ? resolveSeedCarvings(level) : (WELL_SEED_CARVINGS[depth] || []).map(s => ({ depth, x: 0, y: 0, text: s.text, author: s.author }));
+  const carvings = userCarvings.concat(seeded).slice(0, 80);
+  if (level) level.carvings = carvings;
+  const descents = getAllDescents();
+  if (level === S.level) {
+    showLogs({
+      depth,
+      carvings,
+      logs: descents.slice(0, 12),
+      leaderboard: sortLeaders(descents).slice(0, 10)
+    });
+  }
+}
+
+function showLogs(data) {
+  const box = $('logs');
+  box.replaceChildren();
+  const add = (str, bold) => { const el = document.createElement(bold ? 'b' : 'p'); el.textContent = str; box.appendChild(el); if (bold) box.appendChild(document.createElement('br')); };
+  const line = l => l.author + (l.fate === 'escaped' ? ' climbed out from ' : ' was consumed at ') + l.depth + 'm';
+  add('Carved at ' + data.depth + 'm', true);
+  if (!data.carvings.length) add('Bare stone. Nobody has written here.');
+  for (const c of data.carvings.slice(0, 8)) add('"' + c.text + '" - ' + c.author);
+  add('Recent explorers', true);
+  if (!data.logs.length) add('No one has gone down yet.');
+  for (const l of data.logs.slice(0, 6)) add(line(l));
+  if (data.leaderboard.length) {
+    add('Deepest', true);
+    data.leaderboard.slice(0, 5).forEach((l, i) => add((i + 1) + '. ' + line(l)));
+  }
+  if (S.mode === 'dead' || S.mode === 'won') {
+    const p = document.createElement('p');
+    p.style.marginTop = '6px';
+    p.appendChild(document.createTextNode('Survived the dark? '));
+    const a = document.createElement('a');
+    a.href = '#support';
+    a.textContent = 'Support DISC-09';
+    a.addEventListener('click', ev => {
+      ev.preventDefault();
+      if (window.PS1Support) window.PS1Support.open('Survived WELL-09? Drop a coin in the DISC-09 tip jar.');
+    });
+    p.appendChild(a);
+    box.appendChild(p);
+  }
+}
+
+function formatAuthorName(raw) {
+  const base = (raw || '').trim().slice(0, 16) || 'anonymous';
+  return (window.PS1Support && window.PS1Support.isPatron() && !base.endsWith(' ★'))
+    ? (base + ' ★').slice(0, 18) : base;
+}
+
+async function logDescent(fate) {
+  const descents = getAllDescents();
+  descents.unshift({
+    depth: S.deepest,
+    fate,
+    author: formatAuthorName(author.value),
+    created: Date.now() / 1000
+  });
+  writeStoreJson(WELL_DESCENTS_KEY, descents.slice(0, 200));
+  loadCarvings();
+}
+
+const carveText = $('carveText');
+function startCarving() {
+  if (!facingTile(t => t === ROCK)) { say('Face solid stone to scratch it.'); return; }
+  releaseAll();
+  carveText.focus();
+}
+// the game holds still while you are typing
+for (const el of [author, carveText]) el.addEventListener('focus', () => { releaseAll(); if (S.mode === 'play') S.mode = 'typing'; });
+for (const el of [author, carveText]) el.addEventListener('blur', () => { if (S.mode === 'typing') S.mode = 'play'; });
+
+$('carveForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const status = $('carveStatus'), words = carveText.value.trim().slice(0, 60);
+  const wall = S.level && facingTile(t => t === ROCK);
+  if (!words) { status.textContent = 'Write something first.'; return; }
+  if (!wall) { status.textContent = 'Stand facing a stone wall in the well.'; return; }
+  const level = S.level;
+  const entry = {
+    id: Date.now(),
+    depth: level.def.depth,
+    x: wall.x,
+    y: wall.y,
+    text: words,
+    author: formatAuthorName(author.value),
+    created: Date.now() / 1000
+  };
+  const savedAll = readStoreJson(WELL_CARVINGS_KEY, []);
+  const nextAll = Array.isArray(savedAll) ? savedAll : [];
+  nextAll.unshift(entry);
+  writeStoreJson(WELL_CARVINGS_KEY, nextAll.slice(0, 200));
+  level.carvings.unshift(entry);
+  carveText.value = ''; status.textContent = 'Scratched into Memory Card.';
+  carveText.blur(); document.activeElement.blur();
+  S.noise = Math.max(S.noise, 34); Sfx.screech();
+  say('You scratch it into the stone. Someone will find it.');
+  loadCarvings();
+});
+
+// ---------------------------------------------------------------- main loop
+let last = performance.now(), acc = 0;
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now; acc += dt;
+  if (acc >= 1 / 31) { // a steady, slightly choppy 30 fps
+    const step = Math.min(acc, 0.05);
+    acc = 0;
+    if (S.mode === 'play') update(step);
+    render();
+    updateHud();
+  }
+  requestAnimationFrame(frame);
+}
+
+buildTextures();
+loadCarvings();
+setInterval(() => { if (S.mode === 'play') loadCarvings(); }, 30000);
+requestAnimationFrame(frame);
+window.WELL09 = { S, LEVELS, buildLevel, newGame, enterLevel, update, render, MW, MH };
+</script>
+<script src="../assets/support-config.js"></script>
+<script src="../assets/monetization.js"></script>
+<script>
+if (window.PS1Support) {
+  let prevWellMode = null;
+  window.PS1Support.init({
+    assetPrefix: '../assets/',
+    gameName: 'WELL-09',
+    onOpen: function () {
+      if (typeof releaseAll === 'function') releaseAll();
+      if (window.WELL09 && window.WELL09.S.mode === 'play') {
+        prevWellMode = 'play';
+        window.WELL09.S.mode = 'typing';
+      } else {
+        prevWellMode = null;
+      }
+    },
+    onClose: function () {
+      if (prevWellMode === 'play' && window.WELL09 && window.WELL09.S.mode === 'typing') {
+        window.WELL09.S.mode = 'play';
+      }
+      prevWellMode = null;
+    }
+  });
+}
+</script>
+</body>
+</html>
