@@ -40,6 +40,37 @@
     });
   }
 
+  function track(eventPath, title) {
+    try {
+      const gc = window.goatcounter;
+      if (gc && typeof gc.count === "function") {
+        gc.count({ path: String(eventPath), title: title || String(eventPath), event: true });
+      }
+    } catch (e) { /* analytics must never break the page */ }
+  }
+
+  function injectAnalytics() {
+    const a = (cfg && cfg.analytics) || {};
+    const gcCode = typeof a.goatcounterCode === "string" ? a.goatcounterCode.trim() : "";
+    if (/^[a-z0-9-]+$/i.test(gcCode) && !document.getElementById("ps1-goatcounter")) {
+      const s = document.createElement("script");
+      s.id = "ps1-goatcounter";
+      s.async = true;
+      s.src = "https://gc.zgo.at/count.js";
+      s.setAttribute("data-goatcounter", "https://" + gcCode + ".goatcounter.com/count");
+      document.head.appendChild(s);
+    }
+    const cfToken = typeof a.cloudflareToken === "string" ? a.cloudflareToken.trim() : "";
+    if (cfToken && !document.getElementById("ps1-cfbeacon")) {
+      const s = document.createElement("script");
+      s.id = "ps1-cfbeacon";
+      s.defer = true;
+      s.src = "https://static.cloudflareinsights.com/beacon.min.js";
+      s.setAttribute("data-cf-beacon", JSON.stringify({ token: cfToken }));
+      document.head.appendChild(s);
+    }
+  }
+
   function copyText(text, btn) {
     function done() {
       if (!btn) return;
@@ -172,6 +203,7 @@
     copyBtn.addEventListener("click", function (ev) {
       ev.stopPropagation();
       copyText(coin.address, copyBtn);
+      track("support/copy-" + coin.id, "Copy " + coin.label + " address");
     });
     actions.appendChild(copyBtn);
 
@@ -180,6 +212,9 @@
       link.href = coin.uri;
       link.textContent = "Open wallet app";
       link.style.marginLeft = "6px";
+      link.addEventListener("click", function () {
+        track("support/uri-" + coin.id, "Open " + coin.label + " wallet");
+      });
       actions.appendChild(link);
     }
     meta.appendChild(actions);
@@ -211,6 +246,9 @@
         a.target = "_blank";
         a.rel = "noopener noreferrer";
         a.textContent = item.label;
+        a.addEventListener("click", function () {
+          track("support/ext-" + item.id, "Donate via " + item.label);
+        });
         li.appendChild(a);
         if (item.note) {
           li.appendChild(document.createTextNode(" — " + item.note));
@@ -269,6 +307,7 @@
     pBtn.addEventListener("click", function (ev) {
       ev.stopPropagation();
       setPatron(!isPatron());
+      if (isPatron()) track("support/patron", "Patron seal activated");
     });
     patronBar.appendChild(pBtn);
     body.appendChild(patronBar);
@@ -329,6 +368,7 @@
     slot.replaceChildren(buildSupportBody(reasonText));
     overlay.classList.add("open");
     openState = true;
+    track("support/open", "Support modal open");
     updatePatronBadges();
     if (typeof opts.onOpen === "function") opts.onOpen();
   }
@@ -355,6 +395,7 @@
     if (!cfg) return;
     opts = Object.assign({}, opts, userOpts || {});
     injectStyles();
+    injectAnalytics();
     document.querySelectorAll("[data-open-support]").forEach(function (el) {
       el.addEventListener("click", function (ev) {
         ev.preventDefault();
@@ -371,6 +412,7 @@
     close: close,
     isOpen: function () { return openState; },
     isPatron: isPatron,
-    renderInlineCard: renderInlineCard
+    renderInlineCard: renderInlineCard,
+    track: track
   };
 })();

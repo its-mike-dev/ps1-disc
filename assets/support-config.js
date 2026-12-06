@@ -37,6 +37,9 @@ window.PS1_SUPPORT_CONFIG = {
     }
   ],
 
+  /* Privacy-friendly analytics (optional). Leave "" to disable. No cookies. */
+  analytics: { goatcounterCode: "", cloudflareToken: "" },
+
   /* Fill in any of these URLs and push — buttons appear automatically on the hub and in both games. */
   externalLinks: [
     { id: "boosty",         label: "Boosty",         note: "RUB / Card / Monthly", url: "" },

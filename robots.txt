@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://its-mike-dev.github.io/ps1-disc/sitemap.xml
